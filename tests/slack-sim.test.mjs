@@ -318,10 +318,11 @@ test('频道斜杠命令开出的线程，后续没 @ 的追问仍然会收到',
 test('link_disabled 停止账号，不再打开新的 Socket Mode 连接', async (t) => {
   const sim = await slackSimulator()
   const { channel } = await startChannel(t, sim)
-  assert.equal(sim.opened.length, 1)
+  await waitFor(() => sim.opened.length >= 1 && channel.canDeliverDeferred(), 5_000)
+  const openedBefore = sim.opened.length
   sim.send({ type: 'disconnect', reason: 'link_disabled', envelope_id: 'd1' })
   await new Promise((resolve) => setTimeout(resolve, 1_500))
-  assert.equal(sim.opened.length, 1)
+  assert.equal(sim.opened.length, openedBefore)
   assert.match(channel.status(), /失败/)
 })
 
