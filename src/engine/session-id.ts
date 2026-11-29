@@ -78,12 +78,12 @@ export function isImOrigin(origin: string | undefined): boolean {
   return origin === IM_ORIGIN
 }
 
-/** 任务列表可见：排除 IM 与子 agent。 */
+/** 任务列表可见：排除 IM 与后台非用户会话（如 subagent、side）。 */
 export function isTaskSession(input: { id?: string; origin?: string; blank?: boolean }): boolean {
   if (input.blank === true) return false
   if (isImOrigin(input.origin)) return false
   if (typeof input.id === 'string' && isImSessionId(input.id)) return false
-  if (input.origin === 'subagent') return false
+  if (input.origin !== undefined && input.origin !== '' && input.origin !== 'user') return false
   return true
 }
 

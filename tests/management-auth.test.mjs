@@ -3,7 +3,7 @@ import test from 'node:test'
 import { createServer, request as httpRequest } from 'node:http'
 import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createRequire } from 'node:module'
 import { runInNewContext } from 'node:vm'
@@ -224,6 +224,8 @@ async function fixture(t, { activateConnection = true, initialState } = {}) {
   const ctx = new Context()
   const routes = new Map()
   class WebServer extends Service {
+    protocol = 'http:'
+    host = 'im.example.test'
     constructor() { super(ctx, 'webServer') }
     register(route) { routes.set(route.path, route); return () => routes.delete(route.path) }
     registerUpgrade() { return () => {} }
@@ -237,9 +239,22 @@ async function fixture(t, { activateConnection = true, initialState } = {}) {
       return this.records.get(String(key))
     }
   }
-  new WebServer()
+  const webServer = new WebServer()
   new Credentials()
-  const activate = () => host.apply(ctx, { trustedHosts: ['im.example.test'] })
+  // 0.2.3-alpha.3+ 将浏览器令牌认证拆分到了 @deepseek-ai/dsh-host-authentication-token
+  const activate = async () => {
+    await host.apply(ctx, { trustedHosts: ['im.example.test'] })
+    await new Promise((resolve) => setImmediate(resolve))
+    if (typeof ctx.get('connection')?.authenticatedUrl !== 'function') {
+      const tokenEntry = join(dirname(hostRoot), 'dsh-host-authentication-token/lib/index.js')
+      const authToken = await import(pathToFileURL(tokenEntry).href)
+      await new Promise((resolve, reject) => {
+        ctx.inject(authToken.inject ?? ['connection', 'connection.authentication', 'credentials'], (scope) => {
+          Promise.resolve(authToken.apply(scope, { cookieMaxAgeDays: 30 })).then(resolve, reject)
+        })
+      })
+    }
+  }
   if (activateConnection) await activate()
   await new Promise((resolve) => setImmediate(resolve))
   const dir = mkdtempSync(join(tmpdir(), 'im-auth-contract-'))
@@ -266,9 +281,26 @@ async function fixture(t, { activateConnection = true, initialState } = {}) {
         conn.authorizeIndex(req, res)
         return
       }
+      void ctx.waterfall(webServer, 'webserver/request', req, res, () => {
+        if (!res.writableEnded) { res.writeHead(404); res.end() }
+      })
+      return
     }
     const route = [...routes.values()].sort((a, b) => b.path.length - a.path.length).find((item) => req.url.startsWith(item.path))
-    if (route) void route.handler(req, res)
+    if (route) {
+      if (route.path === '/api') {
+        const conn = ctx.get('connection')
+        const admission = typeof conn?.admit === 'function' ? conn.admit(req) : undefined
+        if (admission && 'rejection' in admission) {
+          res.writeHead(admission.rejection)
+          res.end()
+          return
+        }
+        void route.handler(req, res, admission?.peer)
+        return
+      }
+      void route.handler(req, res)
+    }
     else { res.writeHead(404); res.end() }
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -289,7 +321,15 @@ async function fixture(t, { activateConnection = true, initialState } = {}) {
     req.end(body)
   })
   const login = async (authority = 'im.example.test') => {
-    const url = new URL(ctx.get('connection').authenticatedUrl(`http://${authority}`))
+    const conn = ctx.get('connection')
+    let authUrl = typeof conn?.authenticatedUrl === 'function' ? conn.authenticatedUrl(`http://${authority}`) : undefined
+    if (!authUrl) {
+      const entries = []
+      ctx.emit('webserver/entry-url', `http://${authority}`, entries)
+      authUrl = entries[0]?.url
+    }
+    assert.ok(authUrl, 'expected authenticated entry url')
+    const url = new URL(authUrl)
     const result = await send(url.pathname + url.search, { host: authority })
     assert.equal(result.status, 303)
     return result.headers['set-cookie'][0].split(';')[0]

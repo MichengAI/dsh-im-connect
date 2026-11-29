@@ -68,10 +68,13 @@ test('Slack 会话 id 能恢复，线程号里的波浪线留在 chatId', () => 
 })
 
 test('任务列表必须滤掉 IM 会话', () => {
+  assert.equal(isTaskSession({ id: 'web-1' }), true)
   assert.equal(isTaskSession({ id: 'web-1', origin: 'user' }), true)
   assert.equal(isTaskSession({ id: 'im:wecom:dm:1', origin: 'im' }), false)
   assert.equal(isTaskSession({ id: 'im:wecom:dm:1' }), false)
   assert.equal(isTaskSession({ id: 'dsh-im-session-550e8400-e29b-41d4-a716-446655440000' }), false)
   assert.equal(isTaskSession({ id: 'x', origin: 'subagent' }), false)
+  assert.equal(isTaskSession({ id: 'x', origin: 'side' }), false)
+  assert.equal(isTaskSession({ id: 'x', origin: 'background' }), false)
   assert.equal(isTaskSession({ id: 'x', blank: true }), false)
 })

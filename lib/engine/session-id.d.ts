@@ -44,7 +44,7 @@ export declare function parseImSessionId(sessionId: string): {
     chatId: string;
 } | undefined;
 export declare function isImOrigin(origin: string | undefined): boolean;
-/** 任务列表可见：排除 IM 与子 agent。 */
+/** 任务列表可见：排除 IM 与后台非用户会话（如 subagent、side）。 */
 export declare function isTaskSession(input: {
     id?: string;
     origin?: string;
