@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.58] - 2026-11-29
+
+### Compatibility & Stability
+
+- **DeepSeek Harness 0.2.3-alpha.3 Compatibility**: Adapted plugin integration for DeepSeek Harness `0.2.3-alpha.3` while preserving full support for `0.2.2-rc.1` through `0.2.2-rc.5`, keeping channels, sidebar tabs, and IM Assistant settings working reliably across upgrades.
+- **Cleaner Task List Filtering**: Background and side conversations created in newer DeepSeek Harness releases are automatically excluded from the task list so only real top-level conversations appear.
+
 ## [1.0.57] - 2026-11-25
 
 ### WeChat Outbound Message Length Optimization (#110)
