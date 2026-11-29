@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createServer, request as httpRequest } from 'node:http'
-import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -247,6 +247,9 @@ async function fixture(t, { activateConnection = true, initialState } = {}) {
     await new Promise((resolve) => setImmediate(resolve))
     if (typeof ctx.get('connection')?.authenticatedUrl !== 'function') {
       const tokenEntry = join(dirname(hostRoot), 'dsh-host-authentication-token/lib/index.js')
+      if (!existsSync(tokenEntry)) {
+        throw new Error(`0.2.3-alpha.3+ 宿主需要同时安装 @deepseek-ai/dsh-host-authentication-token，未找到同级包: ${tokenEntry}`)
+      }
       const authToken = await import(pathToFileURL(tokenEntry).href)
       await new Promise((resolve, reject) => {
         ctx.inject(authToken.inject ?? ['connection', 'connection.authentication', 'credentials'], (scope) => {
