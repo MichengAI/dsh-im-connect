@@ -890,3 +890,34 @@ for (const native of [false, true]) test(`所有渠道帮助只返回正文、�
   assert.match(text, /\n\n扩展命令：\n/)
   assert.doesNotMatch(text, /帮助导航|接下来可以|返回菜单 —/)
 })
+
+test('0.2.3-alpha.4 modelController.catalog 与旧版 sessionController.modelCatalog 均兼容', async () => {
+  const catalog = {
+    default: { provider: 'p4', model: 'm4', reasoningEffort: 'high' },
+    groups: [{ id: 'p4', models: [{ id: 'm4', name: 'New Model', reasoning: { efforts: [{ id: 'high', name: '高' }] } }] }],
+  }
+  const f = fixture()
+  delete f.services.sessionController.modelCatalog
+  f.services.sessionController.follow = async function* () {
+    yield { records: [], projections: { values: {} } }
+  }
+  f.services.modelController = { catalog: async () => catalog }
+  assert.match(await f.run('/models'), /New Model/)
+  assert.match(await f.run('/model'), /p4\/m4/)
+  assert.match(await f.run('/reasoning'), /高/)
+  assert.match(await f.run('/menu models'), /选择模型 · 1\/1/)
+  assert.match(await f.run('/menu'), /操作菜单/)
+
+  const scope = new AbortController()
+  f.services.modelController = {
+    catalog: async () => {
+      scope.abort()
+      return catalog
+    },
+  }
+  await assert.rejects(f.runner.execute({ id: 'bot' }, { chatId: 'chat', userId: 'u', text: '/model p4/m4' }, scope.signal), { name: 'AbortError' })
+  assert.equal(f.calls.some((call) => call[0] === 'model'), false)
+
+  delete f.services.modelController
+  await assert.rejects(f.run('/models'), /不支持 modelCatalog/)
+})

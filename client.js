@@ -9,6 +9,7 @@ window.__ModuleLoader__.load({
     const React = require("react");
     const { useState, useEffect, useCallback, useMemo, useRef, useSyncExternalStore } = React;
     const ReactDOM = require("react-dom");
+    const ReactDOMClient = typeof require === "function" ? (function () { try { return require("react-dom/client") || {}; } catch { return {}; } })() : {};
     const primitives = typeof require === "function" ? (function () { try { return require("@deepseek-ai/dsh-client-ui-primitives"); } catch { return {}; } })() : {};
     const PrimitiveButton = primitives.Button;
     const HostMenu = primitives.Menu;
@@ -5764,8 +5765,13 @@ body:not([data-ds-dark-theme]) .ima-section-card{background:var(--dsw-alias-bg-l
     /** 把 React 元素渲染成可直接注入官方 DOM 的 HTML。 */
     function channelMarkup(element) {
       if (typeof document === "undefined") return "";
-      const hasCreateRoot = typeof ReactDOM.createRoot === "function";
-      const createRoot = ReactDOM.createRoot || function createRootFallback(host) {
+      const clientCreateRoot = typeof ReactDOMClient?.createRoot === "function"
+        ? ReactDOMClient.createRoot
+        : typeof ReactDOM.createRoot === "function"
+          ? ReactDOM.createRoot
+          : undefined;
+      const hasCreateRoot = typeof clientCreateRoot === "function";
+      const createRoot = clientCreateRoot || function createRootFallback(host) {
         return {
           render(node) { if (typeof ReactDOM.render === "function") ReactDOM.render(node, host); },
           unmount() { if (typeof ReactDOM.unmountComponentAtNode === "function") ReactDOM.unmountComponentAtNode(host); },

@@ -87,6 +87,14 @@ export class ChatCommands {
     return listed?.presets ?? []
   }
 
+  private async modelCatalog(): Promise<Catalog> {
+    const modelController = this.host.get('modelController') as Record<string, unknown> | undefined
+    if (modelController && typeof modelController.catalog === 'function') {
+      return this.call<Catalog>('modelController', 'catalog')
+    }
+    return this.call<Catalog>('sessionController', 'modelCatalog')
+  }
+
   private permissionLabel(permissions: { currentValue: string; options?: Array<{ value: string; name: string }> }): string {
     const named = permissions.options?.find((item) => item.value === permissions.currentValue)?.name
     if (named) return named
@@ -245,7 +253,7 @@ export class ChatCommands {
         choices = (await this.workspaces(signal)).items.map(item => ({ label: oneLine(item.title ? `${item.title} · ${item.path}` : item.path), value: `/workspace ${item.path}` }))
       } else if (section === 'reasoning') {
         const sessionId = requireCurrent()
-        const catalog = await this.call<Catalog>('sessionController', 'modelCatalog')
+        const catalog = await this.modelCatalog()
         const selected = (await this.snapshot(sessionId, signal)).projections?.values?.modelSelection?.next || catalog.default
         const model = selected ? catalog.groups?.find(group => group.id === selected.provider)?.models?.find(item => item.id === selected.model) : undefined
         const efforts = model?.reasoning?.efforts || []
@@ -257,7 +265,7 @@ export class ChatCommands {
         choices.push({ label: replyText('跟随默认预设'), value: '/preset --default' })
       } else if (section === 'models') {
         requireCurrent()
-        const catalog = await this.call<Catalog>('sessionController', 'modelCatalog')
+        const catalog = await this.modelCatalog()
         choices = (catalog?.groups ?? []).flatMap(group => (group.models ?? []).map(model => ({ label: oneLine(`${model.name} (${group.id})`), value: `/model ${group.id}/${model.id}` })))
       } else {
         if (current) text += '\n' + await this.newDetails(current, signal)
@@ -434,7 +442,7 @@ export class ChatCommands {
           workspace.path) + related(replyText('查看配置：/status'), replyText('切回旧会话：/sessions'))
     }
     if (command === 'models') {
-      const catalog = await this.call<Catalog>('sessionController', 'modelCatalog')
+      const catalog = await this.modelCatalog()
       const models = (catalog?.groups ?? []).flatMap((group) => (group.models ?? []).map((model) => ({ id: `${group.id}/${model.id}`, name: model.name })))
       let selected: Selection | undefined
       if (current) {
@@ -617,7 +625,7 @@ export class ChatCommands {
       }
     }
     if (command === 'model' || command === 'reasoning' || command === 'reasonings' || command === 'reasoninglist') {
-      const catalog = await this.call<Catalog>('sessionController', 'modelCatalog')
+      const catalog = await this.modelCatalog()
       const snapshot = await this.snapshot(sessionId, signal)
       const selected = snapshot.projections?.values?.modelSelection?.next || catalog?.default
       if (!selected?.provider || !selected.model) throw new Error(replyText('模型：暂时无法读取'))

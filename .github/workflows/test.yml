@@ -65,7 +65,7 @@ jobs:
       fail-fast: false
       matrix:
         # 0.2.3-alpha.1/2 因上游部分包 peer 声明未对齐未纳入矩阵，0.2.3 系列从 0.2.3-alpha.3 起覆盖
-        dsh: [0.2.2-rc.1, 0.2.2-rc.2, 0.2.2-rc.3, 0.2.2-rc.4, 0.2.2-rc.5, 0.2.3-alpha.3]
+        dsh: [0.2.2-rc.1, 0.2.2-rc.2, 0.2.2-rc.3, 0.2.2-rc.4, 0.2.2-rc.5, 0.2.3-alpha.3, 0.2.3-alpha.4]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -94,6 +94,14 @@ jobs:
             cordis="4.2.0-alpha.2"
             schema="3.20.0-alpha.2"
             extra_auth_pkgs=("@deepseek-ai/dsh-host-authentication-token@${ver}")
+          elif [[ "$ver" == 0.2.3-alpha* ]]; then
+            cordis="4.2.0-alpha.3"
+            schema="3.20.0-alpha.3"
+            extra_auth_pkgs=(
+              "@deepseek-ai/dsh-host-authentication-token@${ver}"
+              "@deepseek-ai/dsh-session-store@${ver}"
+              "@deepseek-ai/dsh-session-data@${ver}"
+            )
           fi
           pkgs=(
             "@deepseek-ai/cordis@${cordis}"
@@ -117,6 +125,9 @@ jobs:
           if [[ "$ver" == 0.2.3-alpha.3* ]]; then
             cordis="4.2.0-alpha.2"
             schema="3.20.0-alpha.2"
+          elif [[ "$ver" == 0.2.3-alpha* ]]; then
+            cordis="4.2.0-alpha.3"
+            schema="3.20.0-alpha.3"
           fi
           pkgs=(
             "@deepseek-ai/cordis@${cordis}"

@@ -605,13 +605,22 @@ test('群聊 @ 后无需绑定', async (t) => {
   }
 })
 
+async function createContractSession(root, sessionId) {
+  const dshSession = await import(pathToFileURL(join(root, 'dsh-session/lib/index.js')).href)
+  const sid = dshSession.SessionId(sessionId)
+  if (typeof dshSession.Session?.create === 'function') return dshSession.Session.create(sid)
+  const { Session } = await import(pathToFileURL(join(root, 'dsh-session-store/lib/index.js')).href)
+  const { ArraySessionData } = await import(pathToFileURL(join(root, 'dsh-session-data/lib/index.js')).href)
+  const log = dshSession.checkSessionLog(sid, dshSession.buildSessionHeader(sid), undefined, undefined, 'snapshot')
+  return Session.fromData(new ArraySessionData(log), { mode: 'create' })
+}
+
 for (const eventType of ['tool/call', 'tool/code-dispatch-start', 'tool/ptc-dispatch-start']) {
   test(`真实 Session 审批读取快照并完成 IM 回执：${eventType}`, { skip: !process.env.DSH_CHAT_CONTRACT_ROOT }, async t => {
     const root = dirname(process.env.DSH_CHAT_CONTRACT_ROOT)
-    const { Session, SessionId } = await import(pathToFileURL(join(root, 'dsh-session/lib/index.js')).href)
     const { engine, inbound, sent, handlers, dmSessionId } = makeEngine(t)
     engine.addAllowed('telegram', 'user-1')
-    const session = Session.create(SessionId(dmSessionId))
+    const session = await createContractSession(root, dmSessionId)
     const key = eventType === 'tool/call' ? 'callId' : 'subCallId'
     session.append(eventType, { [key]: 'real-call', rootCallId: 'root', parentCallId: 'root', name: 'bash', arguments: { command: 'npm test' } })
     session.append(eventType, { [key]: 'other-call', rootCallId: 'root', parentCallId: 'root', name: 'bash', arguments: { command: 'wrong-command' } })

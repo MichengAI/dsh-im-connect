@@ -426,3 +426,50 @@ test('插入频道页签 render 注入的 openSession 在运行时将行点击�
   assert.equal(listedCalls[1].id, 'host-session-789')
   assert.equal(listedCalls[1].hostOpen, hostOpen)
 })
+
+test('channelMarkup 在 React 19 (react-dom/client 提供 createRoot) 与旧版 ReactDOM 下都能渲染 HTML', () => {
+  const start = client.indexOf('    /** 把 React 元素渲染成可直接注入官方 DOM 的 HTML。 */')
+  const end = client.indexOf('    const channelLogoUrlCache = new Map();')
+  assert.ok(start > 0 && end > start)
+  const block = client.slice(start, end)
+  const runMarkup = ({ ReactDOM, ReactDOMClient }) => {
+    const fakeDoc = {
+      createElement() {
+        return { innerHTML: '' }
+      },
+    }
+    const fn = new Function('document', 'ReactDOM', 'ReactDOMClient', `${block}; return channelMarkup;`)
+    return fn(fakeDoc, ReactDOM, ReactDOMClient)('<svg />')
+  }
+
+  let unmounted = false
+  const react19Html = runMarkup({
+    ReactDOM: {
+      flushSync(cb) { cb() },
+    },
+    ReactDOMClient: {
+      createRoot(host) {
+        return {
+          render(el) { host.innerHTML = String(el) },
+          unmount() { unmounted = true },
+        }
+      },
+    },
+  })
+  assert.equal(react19Html, '<svg />')
+  assert.equal(unmounted, true)
+
+  const react18Html = runMarkup({
+    ReactDOM: {
+      flushSync(cb) { cb() },
+      createRoot(host) {
+        return {
+          render(el) { host.innerHTML = String(el) },
+          unmount() {},
+        }
+      },
+    },
+    ReactDOMClient: {},
+  })
+  assert.equal(react18Html, '<svg />')
+})

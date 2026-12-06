@@ -21,6 +21,7 @@ export declare class ChatCommands {
     private service;
     private call;
     private presets;
+    private modelCatalog;
     private permissionLabel;
     private agent;
     private snapshot;
