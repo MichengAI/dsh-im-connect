@@ -93,7 +93,12 @@ jobs:
           if [[ "$ver" == 0.2.3-alpha.3* ]]; then
             cordis="4.2.0-alpha.2"
             schema="3.20.0-alpha.2"
-            extra_auth_pkgs=("@deepseek-ai/dsh-host-authentication-token@${ver}")
+            extra_auth_pkgs=(
+              "@deepseek-ai/cordis-plugin-include@1.2.0-alpha.2"
+              "@deepseek-ai/cordis-plugin-loader@1.2.0-alpha.2"
+              "@deepseek-ai/cordis-plugin-group@1.2.0-alpha.2"
+              "@deepseek-ai/dsh-host-authentication-token@${ver}"
+            )
           elif [[ "$ver" == 0.2.3-alpha* ]]; then
             cordis="4.2.0-alpha.3"
             schema="3.20.0-alpha.3"
@@ -122,9 +127,15 @@ jobs:
           ver="${{ matrix.dsh }}"
           cordis="4.1.0"
           schema="3.19.0"
+          extra_file_pkgs=()
           if [[ "$ver" == 0.2.3-alpha.3* ]]; then
             cordis="4.2.0-alpha.2"
             schema="3.20.0-alpha.2"
+            extra_file_pkgs=(
+              "@deepseek-ai/cordis-plugin-include@1.2.0-alpha.2"
+              "@deepseek-ai/cordis-plugin-loader@1.2.0-alpha.2"
+              "@deepseek-ai/cordis-plugin-group@1.2.0-alpha.2"
+            )
           elif [[ "$ver" == 0.2.3-alpha* ]]; then
             cordis="4.2.0-alpha.3"
             schema="3.20.0-alpha.3"
@@ -132,6 +143,7 @@ jobs:
           pkgs=(
             "@deepseek-ai/cordis@${cordis}"
             "@deepseek-ai/schemastery@${schema}"
+            "${extra_file_pkgs[@]}"
             "@deepseek-ai/dsh-fs-local@${ver}"
             "@deepseek-ai/dsh-api-workspace-files@${ver}"
           )
