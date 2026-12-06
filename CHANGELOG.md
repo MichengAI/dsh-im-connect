@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.59] - 2026-12-07
+
+### Compatibility & Stability
+
+- **DeepSeek Harness 0.2.3-alpha.4 Compatibility**: Adapted IM command model selection and channel icon rendering for DeepSeek Harness `0.2.3-alpha.4`, ensuring `/models`, `/model`, `/reasoning`, and channel sidebar icons work reliably on the latest host while preserving full compatibility with `0.2.2-rc.1`–`0.2.2-rc.5` and `0.2.3-alpha.3`.
+
 ## [1.0.58] - 2026-11-29
 
 ### Compatibility & Stability
