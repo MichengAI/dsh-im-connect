@@ -443,33 +443,59 @@ test('channelMarkup 在 React 19 (react-dom/client 提供 createRoot) 与旧版 
   }
 
   let unmounted = false
+  let react19FlushSyncCalls = 0
+  let react19Flushing = false
   const react19Html = runMarkup({
     ReactDOM: {
-      flushSync(cb) { cb() },
+      flushSync(cb) {
+        react19FlushSyncCalls += 1
+        react19Flushing = true
+        try {
+          cb()
+        } finally {
+          react19Flushing = false
+        }
+      },
     },
     ReactDOMClient: {
       createRoot(host) {
         return {
-          render(el) { host.innerHTML = String(el) },
+          render(el) {
+            if (react19Flushing) host.innerHTML = String(el)
+          },
           unmount() { unmounted = true },
         }
       },
     },
   })
+  assert.equal(react19FlushSyncCalls, 1)
   assert.equal(react19Html, '<svg />')
   assert.equal(unmounted, true)
 
+  let react18FlushSyncCalls = 0
+  let react18Flushing = false
   const react18Html = runMarkup({
     ReactDOM: {
-      flushSync(cb) { cb() },
+      flushSync(cb) {
+        react18FlushSyncCalls += 1
+        react18Flushing = true
+        try {
+          cb()
+        } finally {
+          react18Flushing = false
+        }
+      },
       createRoot(host) {
         return {
-          render(el) { host.innerHTML = String(el) },
+          render(el) {
+            if (react18Flushing) host.innerHTML = String(el)
+          },
           unmount() {},
         }
       },
     },
     ReactDOMClient: {},
   })
+  assert.equal(react18FlushSyncCalls, 1)
   assert.equal(react18Html, '<svg />')
 })
