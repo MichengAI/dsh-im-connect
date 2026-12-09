@@ -58,6 +58,7 @@ test('Telegram 审批普通文字结果未知不整条重试', async t => {
 test('Telegram 审批已有前缀时即使后片明确拒收也不重发前缀', async t => {
   const f = fixture(t), attempts = []
   f.channel.sendChoices = undefined
+  f.channel.maxMessageLength = 120
   f.channel.send = async (_chat, text) => { attempts.push(text); if (attempts.length > 1) throw new DeliveryRejected('rejected') }
   assert.equal(await f.approval('x'.repeat(9000)), 'rejected')
   assert.equal(attempts.length, 2)

@@ -86,6 +86,7 @@ export declare const commandEnglish: {
     readonly "\u8FD8\u6709\u672A\u5B8C\u6210\u7684\u5BA1\u6279\uFF0C\u8BF7\u56DE\u590D\u6279\u51C6\u6216\u62D2\u7EDD\uFF0C\u6216\u70B9\u6309\u94AE\u3002": "An approval is still waiting. Reply allow or reject, or tap a button.";
     readonly "\u539F\u56E0\uFF1A{0}": "Reason: {0}";
     readonly "\u64CD\u4F5C\u53C2\u6570\uFF1A": "Arguments:";
+    readonly "\u2026\uFF08\u5DF2\u622A\u65AD\uFF0C\u5B8C\u6574\u53C2\u6570\u5171 {0} \u5B57\uFF09": "... (truncated, {0} chars total)";
     readonly "\u5DE5\u5177\uFF1A{0}": "Tool: {0}";
     readonly "DeepSeek Harness \u9700\u8981\u4F60\u7684\u5BA1\u6279\uFF1A": "DeepSeek Harness needs your approval:";
     readonly "\u8BF7\u8F93\u5165\u4F60\u7684\u56DE\u7B54\u3002": "Enter your answer.";

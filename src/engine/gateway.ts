@@ -14,7 +14,7 @@ import { ChatCommands } from './chat-commands.js'
 import { canExecuteCommand, normalizeCommandPermissions, type CommandPermissions } from './command-permissions.js'
 import type { Context } from '@deepseek-ai/cordis'
 import { ImageInputError, imageInputFailure, imagePromptPart } from './image-input.js'
-import { APPROVAL_WAIT_MS, ApprovalBroker } from './approval.js'
+import { APPROVAL_WAIT_MS, ApprovalBroker, buildApprovalPrompt } from './approval.js'
 import { SessionMerger } from './merge.js'
 import { KeyedSerialQueue } from './keyed-queue.js'
 import { SessionRouter } from './router.js'
@@ -122,6 +122,7 @@ interface ApprovalRequestLike {
   toolName?: string
   callId?: string
   reason?: string
+  displayReason?: { readonly en?: string; readonly [locale: string]: string | undefined }
   signal?: AbortSignal
 }
 
@@ -1196,11 +1197,6 @@ export class ImEngine {
 
   private async approvalPrompt(req: ApprovalRequestLike): Promise<string> {
     const toolName = req.toolName?.trim() || '工具操作'
-    const lines = [
-      replyText('DeepSeek Harness 需要你的审批：'),
-      '',
-      replyText('工具：{0}', toolName),
-    ]
     const callId = req.callId?.trim()
     const session = req.agent?.session
     const events = callId ? await readSessionHistory(this.ctx, session) ?? [] : []
@@ -1209,23 +1205,15 @@ export class ImEngine {
       if (item.type === 'tool/code-dispatch-start' || item.type === 'tool/ptc-dispatch-start') return item.data?.subCallId === callId
       return false
     }) : undefined
-    const args = event?.data?.arguments
-    let rendered = ''
-    try {
-      rendered = typeof args === 'string' ? args : args === undefined ? '' : JSON.stringify(args, null, 2)
-    } catch {
-      rendered = ''
-    }
-    if (rendered.trim() && rendered.length <= 6_000 && (!event?.data?.name || event.data.name === toolName)) {
-      lines.push(replyText('操作参数：'), rendered)
-    } else {
-      lines.push(replyText('参数暂时无法读取。仍请在此批准或拒绝，不要到网页处理。'))
-    }
-    const reason = req.reason?.trim()
-    if (reason) lines.push(replyText('原因：{0}', reason))
-    lines.push('', replyText('请精准回复「批准」或「拒绝」（也支持：同意 / 不同意 / yes / allow / no / reject）。'))
-    lines.push(replyText('{0} 分钟内未回复将取消，这次不会执行。', APPROVAL_WAIT_MS / 60_000))
-    return lines.join('\n')
+    const argumentsAvailable = event !== undefined && (!event?.data?.name || event.data.name === toolName)
+    return buildApprovalPrompt({
+      toolName,
+      reason: req.reason,
+      displayReason: req.displayReason,
+      arguments: event?.data?.arguments,
+      argumentsAvailable,
+      waitMinutes: APPROVAL_WAIT_MS / 60_000,
+    })
   }
 
   private onSessionEvent(session: DeliverySession, event: { type?: string; surfaceOp?: unknown; data?: any }): Promise<void> {

@@ -1591,3 +1591,163 @@ test('多选问答按钮切换选项后显式提交，返回同一 Host 答案�
   await click(cards.at(-1).at(-1).token)
   assert.deepEqual(await work, { answers: [{ id: 'q', selected: ['A', 'B'] }] })
 })
+
+test('审批提示优先使用宿主本地化 displayReason 并置于工具与参数之前，无 displayReason 时回退 reason', async (t) => {
+  for (const [locale, expectedHeader, expectedReason, expectedTool, expectedArgs] of [
+    ['zh', '原因：允许本次操作使用 danger-full-access 权限：读取本机配置', '允许本次操作使用 danger-full-access 权限：读取本机配置', '工具：bash', '操作参数：'],
+    ['en', 'Reason: Allow this operation with danger-full-access permissions: read config', 'Allow this operation with danger-full-access permissions: read config', 'Tool: bash', 'Arguments:'],
+  ]) {
+    const f = makeEngine(t, undefined, undefined, {
+      settings: { get: (ns) => (ns === 'locale' ? { preference: locale } : undefined) },
+    })
+    t.after(() => f.engine.dispose())
+    f.engine.addAllowed('telegram', 'user-1')
+    const pending = f.handlers['approval/request']({
+      agent: {
+        id: f.dmSessionId,
+        session: {
+          id: f.dmSessionId,
+          events: [{ type: 'tool/call', data: { callId: `call-${locale}`, name: 'bash', arguments: { command: 'pwd' } } }],
+        },
+      },
+      toolName: 'bash',
+      callId: `call-${locale}`,
+      reason: 'escalate sandbox to danger-full-access: read config',
+      displayReason: {
+        en: 'Allow this operation with danger-full-access permissions: read config',
+        zh: '允许本次操作使用 danger-full-access 权限：读取本机配置',
+      },
+    }, async () => assert.fail('IM 会话不应交回网页'))
+    await waitFor(() => f.sent.some((item) => item.text.includes(expectedTool)))
+    const text = f.sent.at(-1).text
+    assert.equal(text.includes(expectedReason), true, `${locale} 应优先展示 displayReason`)
+    assert.equal(text.includes('escalate sandbox'), false, `${locale} 不应展示原始英文审计 reason`)
+    assert.ok(text.indexOf(expectedHeader) >= 0)
+    assert.ok(text.indexOf(expectedHeader) < text.indexOf(expectedTool), `${locale} 原因应排在工具之前`)
+    assert.ok(text.indexOf(expectedTool) < text.indexOf(expectedArgs), `${locale} 工具应排在参数之前`)
+    f.inbound({ chatId: 'user-1', userId: 'user-1', text: locale === 'en' ? 'allow' : '批准', kind: 'dm', messageId: `ok-${locale}` })
+    assert.equal(await pending, 'allowed-once')
+  }
+
+  // 对照：未提供 displayReason 时回退 req.reason，并同样置前
+  const fallback = makeEngine(t)
+  t.after(() => fallback.engine.dispose())
+  fallback.engine.addAllowed('telegram', 'user-1')
+  const pendingFallback = fallback.handlers['approval/request']({
+    agent: {
+      id: fallback.dmSessionId,
+      session: {
+        id: fallback.dmSessionId,
+        events: [{ type: 'tool/call', data: { callId: 'call-fb', name: 'bash', arguments: { command: 'ls' } } }],
+      },
+    },
+    toolName: 'bash',
+    callId: 'call-fb',
+    reason: 'custom hook reason',
+  }, async () => assert.fail('IM 会话不应交回网页'))
+  await waitFor(() => fallback.sent.some((item) => item.text.includes('工具：bash')))
+  const fbText = fallback.sent.at(-1).text
+  assert.ok(fbText.indexOf('原因：custom hook reason') >= 0)
+  assert.ok(fbText.indexOf('原因：custom hook reason') < fbText.indexOf('工具：bash'))
+  fallback.inbound({ chatId: 'user-1', userId: 'user-1', text: '批准', kind: 'dm', messageId: 'ok-fb' })
+  assert.equal(await pendingFallback, 'allowed-once')
+})
+
+test('审批参数做关键字段紧凑摘要、保留完整路径且超长截断不丢失交互按钮', async (t) => {
+  // 1. Windows 路径无双反斜杠转义噪音，且保留完整目录路径
+  const f = makeEngine(t)
+  t.after(() => f.engine.dispose())
+  f.engine.addAllowed('telegram', 'user-1')
+  const pathPending = f.handlers['approval/request']({
+    agent: {
+      id: f.dmSessionId,
+      session: {
+        id: f.dmSessionId,
+        events: [{
+          type: 'tool/call',
+          data: {
+            callId: 'call-path',
+            name: 'read_file',
+            arguments: {
+              file_path: 'D:\\Repository\\WorkSpaces\\dsh-im-connect\\src\\engine\\gateway.ts',
+              offset: 10,
+            },
+          },
+        }],
+      },
+    },
+    toolName: 'read_file',
+    callId: 'call-path',
+  }, async () => assert.fail('IM 会话不应交回网页'))
+  await waitFor(() => f.sent.some((item) => item.text.includes('操作参数')))
+  const pathText = f.sent.at(-1).text
+  assert.equal(pathText.includes('D:\\Repository\\WorkSpaces\\dsh-im-connect\\src\\engine\\gateway.ts'), true)
+  assert.equal(pathText.includes('\\\\'), false, '不应包含 JSON 双反斜杠转义')
+  f.inbound({ chatId: 'user-1', userId: 'user-1', text: '批准', kind: 'dm', messageId: 'ok-path' })
+  assert.equal(await pathPending, 'allowed-once')
+
+  // 2. 超长参数（超过 6000 且 content 键在前）：保留 file_path，不丢成「参数暂时无法读取」，且控制在卡片按钮阈值内
+  const cards = []
+  const longBox = makeEngine(t, undefined, undefined, {}, {
+    sendChoices: async (_msg, text, buttons) => { cards.push({ text, buttons }) },
+  })
+  t.after(() => longBox.engine.dispose())
+  longBox.engine.addAllowed('telegram', 'user-1')
+  longBox.engine.channels.get('telegram').choiceLimits = { maxButtons: 6, maxTextLength: 1800 }
+  const longPending = longBox.handlers['approval/request']({
+    agent: {
+      id: longBox.dmSessionId,
+      session: {
+        id: longBox.dmSessionId,
+        events: [{
+          type: 'tool/call',
+          data: {
+            callId: 'call-long',
+            name: 'write_file',
+            arguments: {
+              content: 'A'.repeat(6500),
+              file_path: 'D:\\work\\important-target.txt',
+            },
+          },
+        }],
+      },
+    },
+    toolName: 'write_file',
+    callId: 'call-long',
+    displayReason: { en: 'Allow write', zh: '允许本次操作使用 workspace-write 权限：写入目标文件' },
+  }, async () => assert.fail('IM 会话不应交回网页'))
+  await waitFor(() => cards.length === 1)
+  const cardText = cards[0].text
+  assert.equal(cards[0].buttons.length, 2, '超长参数截断后仍应保留交互按钮')
+  assert.equal(cardText.includes('参数暂时无法读取'), false, '有参数时不应整体退化为无法读取')
+  assert.equal(cardText.includes('D:\\work\\important-target.txt'), true, '高优先路径字段不能被前序超长字段挤掉')
+  assert.equal(cardText.includes('已截断'), true)
+  assert.ok(cardText.length <= 1800)
+  longBox.inbound({ chatId: 'user-1', userId: 'user-1', text: '', actionToken: cards[0].buttons[0].token, messageId: 'ok-long' })
+  assert.equal(await longPending, 'allowed-once')
+
+  // 3. 未知/自定义工具字段不被白名单静默丢弃
+  const custom = makeEngine(t)
+  t.after(() => custom.engine.dispose())
+  custom.engine.addAllowed('telegram', 'user-1')
+  const customPending = custom.handlers['approval/request']({
+    agent: {
+      id: custom.dmSessionId,
+      session: {
+        id: custom.dmSessionId,
+        events: [{
+          type: 'tool/call',
+          data: { callId: 'call-custom', name: 'mcp_github_issue', arguments: { owner: 'MichengAI', issue_number: 111 } },
+        }],
+      },
+    },
+    toolName: 'mcp_github_issue',
+    callId: 'call-custom',
+  }, async () => assert.fail('IM 会话不应交回网页'))
+  await waitFor(() => custom.sent.some((item) => item.text.includes('操作参数')))
+  const customText = custom.sent.at(-1).text
+  assert.equal(customText.includes('MichengAI'), true)
+  assert.equal(customText.includes('111'), true)
+  custom.inbound({ chatId: 'user-1', userId: 'user-1', text: '批准', kind: 'dm', messageId: 'ok-custom' })
+  assert.equal(await customPending, 'allowed-once')
+})

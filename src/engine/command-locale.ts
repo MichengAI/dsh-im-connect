@@ -37,6 +37,30 @@ export function withReplyLocale<T>(host: { get(name: string): unknown }, run: ()
   return localeScope.run(locale, run)
 }
 
+export type LocalizedTextValue = string | { readonly en?: string; readonly [locale: string]: unknown }
+
+/** 从宿主多语言文案对象按当前回复语言取值；缺失时回退英文。 */
+export function resolveLocalizedText(value: LocalizedTextValue | undefined): string | undefined {
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    return trimmed || undefined
+  }
+  if (!value || typeof value !== 'object') return undefined
+  const active = localeScope.getStore() ?? 'zh'
+  const candidates = active === 'en' ? ['en'] : ['zh', 'zh-CN', 'zh-Hans', 'en']
+  for (const key of candidates) {
+    const entry = value[key]
+    if (typeof entry === 'string' && entry.trim()) return entry.trim()
+  }
+  for (const [key, entry] of Object.entries(value)) {
+    const lower = key.toLowerCase()
+    const matches = active === 'en' ? /^en(?:-|$)/.test(lower) : /^zh(?:-|$)/.test(lower)
+    if (matches && typeof entry === 'string' && entry.trim()) return entry.trim()
+  }
+  if (typeof value.en === 'string' && value.en.trim()) return value.en.trim()
+  return undefined
+}
+
 export function replyText(key: keyof typeof commandEnglish, ...values: unknown[]): string {
   const template = localeScope.getStore() === 'en' ? commandEnglish[key] : key
   // 一次替换，用户内容中的占位符、命令和路径不再次解析。
