@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.60] - 2026-12-09
+
+### Approval Prompt Readability & Action Preservation (#111)
+
+- **Localized approval reasons placed first (#111)**: Tool approval prompts across IM channels now display the localized permission explanation matching your current language preference right below the title, before the tool name and arguments, so you can immediately see why an operation requires confirmation instead of reading raw English audit text at the bottom.
+- **Concise, readable argument summaries with buttons preserved (#111)**: Replaced raw escaped JSON argument dumps with clean key-value previews (removing Windows path double-backslash escaping) that prioritize key details such as commands, file paths, URLs, and working directories. Multi-line commands keep their line structure and retain both the start and trailing commands when shortened, while oversized arguments are cleanly summarized with a total character count instead of dropping approve/reject buttons or hiding all parameters.
+
 ## [1.0.59] - 2026-12-07
 
 ### Compatibility & Stability
