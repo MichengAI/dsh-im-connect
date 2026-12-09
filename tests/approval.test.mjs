@@ -162,3 +162,15 @@ test('summarizeApprovalArguments 与 buildApprovalPrompt 对超大载荷有界�
   assert.equal(hugeReasonPrompt.includes('…'), true)
   assert.equal(hugeReasonPrompt.isWellFormed(), true)
 })
+
+test('summarizeApprovalArguments 对单字段微超预算保留完整内容且快速跳过海量尾随空白', () => {
+  const slightOver = summarizeApprovalArguments({ command: 'x'.repeat(495) })
+  assert.equal(slightOver.truncated, false)
+  assert.equal(slightOver.text, `command: ${'x'.repeat(495)}`)
+
+  const trailingSpaces = summarizeApprovalArguments({
+    command: `head_cmd && rm -rf /tail${' '.repeat(2_000_000)}`,
+  })
+  assert.equal(trailingSpaces.truncated, false)
+  assert.equal(trailingSpaces.text, 'command: head_cmd && rm -rf /tail')
+})

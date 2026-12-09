@@ -8,6 +8,7 @@ export const APPROVAL_WAIT_MS = 5 * 60 * 1000
 const APPROVAL_REASON_MAX_CHARS = 600
 const APPROVAL_ARGS_MAX_CHARS = 500
 const APPROVAL_SINGLE_FIELD_MAX_CHARS = 280
+const APPROVAL_TRUNCATION_TOLERANCE = 32
 const BOUNDED_RAW_SCAN_LIMIT = 8192
 const PRIORITY_ARG_KEYS = [
   'command', 'cmd', 'script', 'file_path', 'path', 'target_path',
@@ -37,17 +38,40 @@ function sliceSafeWindow(value: string, start: number, end: number): string {
   return value.slice(safeStart, safeEnd)
 }
 
-function lastNonWhitespaceIndex(value: string): number {
-  for (let i = value.length - 1; i >= 0; i--) {
-    if (!/\s/.test(value[i]!)) return i
+function isWhitespaceCode(code: number): boolean {
+  return (
+    code === 0x20 ||
+    (code >= 0x09 && code <= 0x0d) ||
+    code === 0xa0 ||
+    code === 0x1680 ||
+    (code >= 0x2000 && code <= 0x200a) ||
+    code === 0x2028 ||
+    code === 0x2029 ||
+    code === 0x202f ||
+    code === 0x205f ||
+    code === 0x3000 ||
+    code === 0xfeff
+  )
+}
+
+function firstNonWhitespaceIndex(value: string): number {
+  for (let i = 0; i < value.length; i++) {
+    if (!isWhitespaceCode(value.charCodeAt(i))) return i
   }
   return -1
 }
 
-function clipHeadCodePoints(value: string, max: number): { text: string; clipped: boolean } {
-  if (value.length <= max) return { text: value, clipped: false }
+function lastNonWhitespaceIndex(value: string): number {
+  for (let i = value.length - 1; i >= 0; i--) {
+    if (!isWhitespaceCode(value.charCodeAt(i))) return i
+  }
+  return -1
+}
+
+function clipHeadCodePoints(value: string, max: number, tolerance = 0): { text: string; clipped: boolean } {
+  if (value.length <= max + tolerance) return { text: value, clipped: false }
   const chars = [...value]
-  if (chars.length <= max) return { text: value, clipped: false }
+  if (chars.length <= max + tolerance) return { text: value, clipped: false }
   return { text: `${chars.slice(0, Math.max(1, max - 1)).join('')}…`, clipped: true }
 }
 
@@ -57,10 +81,11 @@ function clipMiddleCodePoints(
   tailText: string | undefined,
   max: number,
   forceClipped = false,
+  tolerance = 0,
 ): { text: string; clipped: boolean } {
   const headChars = [...headText]
   if (tailText === undefined) {
-    if (!forceClipped && headChars.length <= max) return { text: headText, clipped: false }
+    if (!forceClipped && headChars.length <= max + tolerance) return { text: headText, clipped: false }
     if (max <= 4) return { text: `${headChars.slice(0, Math.max(1, max - 1)).join('')}…`, clipped: true }
     const multiline = headText.includes('\n')
     const sep = multiline ? '\n…\n' : ' … '
@@ -102,21 +127,21 @@ function normalizeCommandText(value: string): string {
     .trim()
 }
 
-function formatSingleLineBounded(value: string, max: number): { text: string; clipped: boolean } {
-  if (value.length <= max) {
+function formatSingleLineBounded(value: string, max: number, tolerance = 0): { text: string; clipped: boolean } {
+  if (value.length <= max + tolerance) {
     return { text: value.replace(/\s+/g, ' ').trim(), clipped: false }
   }
-  const first = value.search(/\S/)
+  const first = firstNonWhitespaceIndex(value)
   if (first === -1) return { text: '', clipped: false }
   const windowLimit = Math.max(BOUNDED_RAW_SCAN_LIMIT, max * 8)
   const last = lastNonWhitespaceIndex(value)
   if (last - first + 1 <= windowLimit) {
     const flat = sliceSafeWindow(value, first, last + 1).replace(/\s+/g, ' ').trim()
-    return clipHeadCodePoints(flat, max)
+    return clipHeadCodePoints(flat, max, tolerance)
   }
   const headSlice = sliceSafeWindow(value, first, Math.min(last + 1, first + windowLimit))
   const flatHead = headSlice.replace(/\s+/g, ' ').trim()
-  const clipped = clipHeadCodePoints(flatHead, max)
+  const clipped = clipHeadCodePoints(flatHead, max, tolerance)
   if (clipped.clipped) return clipped
   // 中间存在超大空白块导致 headSlice 折叠后不足 max，但后面仍有非空白内容时，保留可见省略标记。
   const headChars = [...flatHead]
@@ -126,17 +151,17 @@ function formatSingleLineBounded(value: string, max: number): { text: string; cl
   }
 }
 
-function formatCommandBounded(value: string, max: number): { text: string; clipped: boolean } {
-  if (value.length <= max) {
+function formatCommandBounded(value: string, max: number, tolerance = 0): { text: string; clipped: boolean } {
+  if (value.length <= max + tolerance) {
     return { text: normalizeCommandText(value), clipped: false }
   }
-  const first = value.search(/\S/)
+  const first = firstNonWhitespaceIndex(value)
   if (first === -1) return { text: '', clipped: false }
   const last = lastNonWhitespaceIndex(value)
   const windowLimit = Math.max(BOUNDED_RAW_SCAN_LIMIT, max * 8)
   if (last - first + 1 <= windowLimit) {
     const normalized = normalizeCommandText(sliceSafeWindow(value, first, last + 1))
-    return clipMiddleCodePoints(normalized, undefined, max)
+    return clipMiddleCodePoints(normalized, undefined, max, false, tolerance)
   }
   const halfWindow = Math.max(4096, max * 4)
   const headNorm = normalizeCommandText(sliceSafeWindow(value, first, Math.min(last + 1, first + halfWindow)))
@@ -154,11 +179,11 @@ function stringifyFieldValue(value: unknown): string | undefined {
   }
 }
 
-function formatFieldText(key: string | undefined, rawText: string, max: number): { text: string; clipped: boolean } {
+function formatFieldText(key: string | undefined, rawText: string, max: number, tolerance = 0): { text: string; clipped: boolean } {
   if (key && COMMAND_ARG_KEYS.has(key)) {
-    return formatCommandBounded(rawText, max)
+    return formatCommandBounded(rawText, max, tolerance)
   }
-  return formatSingleLineBounded(rawText, max)
+  return formatSingleLineBounded(rawText, max, tolerance)
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -202,7 +227,7 @@ export function summarizeApprovalArguments(rawArgs: unknown): {
   if (!isPlainRecord(parsed)) {
     const rawText = stringifyFieldValue(parsed)
     if (!rawText) return undefined
-    const clipped = formatSingleLineBounded(rawText, APPROVAL_ARGS_MAX_CHARS)
+    const clipped = formatSingleLineBounded(rawText, APPROVAL_ARGS_MAX_CHARS, APPROVAL_TRUNCATION_TOLERANCE)
     if (!clipped.text) return undefined
     return { text: clipped.text, truncated: clipped.clipped, totalChars }
   }
@@ -225,7 +250,7 @@ export function summarizeApprovalArguments(rawArgs: unknown): {
   while (probeIndex < orderedKeys.length && nonEmptyEntries.length < 2) {
     const key = orderedKeys[probeIndex++]!
     const rawText = stringifyFieldValue(parsed[key])
-    if (rawText === undefined || rawText.search(/\S/) === -1) continue
+    if (rawText === undefined || firstNonWhitespaceIndex(rawText) === -1) continue
     nonEmptyEntries.push({ key, rawText })
   }
 
@@ -237,7 +262,7 @@ export function summarizeApprovalArguments(rawArgs: unknown): {
     const only = nonEmptyEntries[0]!
     const prefix = `${only.key}: `
     const valueBudget = Math.max(1, APPROVAL_ARGS_MAX_CHARS - prefix.length)
-    const formatted = formatFieldText(only.key, only.rawText, valueBudget)
+    const formatted = formatFieldText(only.key, only.rawText, valueBudget, APPROVAL_TRUNCATION_TOLERANCE)
     return { text: `${prefix}${formatted.text}`, truncated: formatted.clipped, totalChars }
   }
 
@@ -250,7 +275,7 @@ export function summarizeApprovalArguments(rawArgs: unknown): {
     while (probeIndex < orderedKeys.length) {
       const key = orderedKeys[probeIndex++]!
       const rawText = stringifyFieldValue(parsed[key])
-      if (rawText === undefined || rawText.search(/\S/) === -1) continue
+      if (rawText === undefined || firstNonWhitespaceIndex(rawText) === -1) continue
       return { key, rawText }
     }
     return undefined
