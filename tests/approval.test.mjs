@@ -91,3 +91,74 @@ test('buildApprovalPrompt 支持缺失中文回退英文及超长原因截断', 
   assert.equal(clippedReason.includes('…'), true)
   assert.ok(clippedReason.length < 900)
 })
+
+test('summarizeApprovalArguments 对执行类字段保留换行、折叠多余空行并在超长时头尾截断保留尾部危险动作', () => {
+  const multiline = summarizeApprovalArguments({
+    command: 'set -e\n  cd /repo\n\n\n\ngit fetch   origin\nrm -rf ./dist && npm run build',
+    description: 'build   step\nnext   line',
+    workdir: '/repo',
+  })
+  assert.equal(multiline.truncated, false)
+  assert.equal(multiline.text.includes('set -e\ncd /repo\n\ngit fetch origin\nrm -rf ./dist && npm run build'), true)
+  assert.equal(multiline.text.includes('\n\n\n'), false)
+  assert.equal(multiline.text.includes('description: build step next line'), true)
+
+  const longSingleCmd = summarizeApprovalArguments({
+    command: `echo start && ${'echo step && '.repeat(50)}rm -rf /important/target`,
+  })
+  assert.equal(longSingleCmd.truncated, true)
+  assert.ok([...longSingleCmd.text].length <= 500)
+  assert.equal(longSingleCmd.text.includes('echo start'), true)
+  assert.equal(longSingleCmd.text.includes('rm -rf /important/target'), true)
+  assert.equal(longSingleCmd.text.includes('…'), true)
+
+  const longMultiCmd = summarizeApprovalArguments({
+    command: `echo begin && ${'echo step && '.repeat(40)}rm -rf /prod/data`,
+    workdir: '/repo',
+  })
+  assert.equal(longMultiCmd.truncated, true)
+  assert.ok([...longMultiCmd.text].length <= 500)
+  assert.equal(longMultiCmd.text.includes('echo begin'), true)
+  assert.equal(longMultiCmd.text.includes('rm -rf /prod/data'), true)
+  assert.equal(longMultiCmd.text.includes('workdir: /repo'), true)
+
+  const longScript = summarizeApprovalArguments({
+    script: `echo head\n${'echo mid\n'.repeat(80)}rm -rf /tmp/danger`,
+  })
+  assert.equal(longScript.truncated, true)
+  assert.ok([...longScript.text].length <= 500)
+  assert.equal(longScript.text.includes('echo head\n'), true)
+  assert.equal(longScript.text.includes('\nrm -rf /tmp/danger'), true)
+})
+
+test('summarizeApprovalArguments 与 buildApprovalPrompt 对超大载荷有界裁剪且不破坏 UTF-16 代理对', () => {
+  const hugeCmd = `start_cmd ${' '.repeat(50_000)}${'x'.repeat(2_000_000)} && rm -rf /tail_danger`
+  const cmdSummary = summarizeApprovalArguments({ command: hugeCmd, workdir: 'D:\\repo' })
+  assert.equal(cmdSummary.truncated, true)
+  assert.ok([...cmdSummary.text].length <= 500)
+  assert.equal(cmdSummary.text.includes('start_cmd'), true)
+  assert.equal(cmdSummary.text.includes('rm -rf /tail_danger'), true)
+  assert.equal(cmdSummary.text.includes('workdir: D:\\repo'), true)
+
+  const hugeContent = summarizeApprovalArguments({
+    content: `${' '.repeat(50_000)}${'𠮷'.repeat(1_000_000)}`,
+    file_path: 'D:\\work\\big.txt',
+    extra_note: 'should not be needed once budget is full',
+  })
+  assert.equal(hugeContent.truncated, true)
+  assert.ok([...hugeContent.text].length <= 500)
+  assert.equal(hugeContent.text.includes('file_path: D:\\work\\big.txt'), true)
+  assert.equal(hugeContent.text.includes('𠮷'), true)
+  assert.equal(hugeContent.text.isWellFormed(), true)
+
+  const hostZh = { get: (n) => n === 'settings' ? { get: (ns) => ns === 'locale' ? { preference: 'zh-CN' } : undefined } : undefined }
+  const hugeReasonPrompt = withReplyLocale(hostZh, () => buildApprovalPrompt({
+    toolName: 'bash',
+    displayReason: { en: 'en', zh: '𠮷'.repeat(100_000) },
+    arguments: { command: 'echo ok' },
+    argumentsAvailable: true,
+    waitMinutes: 5,
+  }))
+  assert.equal(hugeReasonPrompt.includes('…'), true)
+  assert.equal(hugeReasonPrompt.isWellFormed(), true)
+})

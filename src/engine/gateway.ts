@@ -8,7 +8,7 @@ import { readDeliveryHistory } from './delivery-history.js'
 import { FileInputError, filePromptParts } from './file-input.js'
 import { ChoiceStore, type Choice } from './choices.js'
 import { extractErrorDetail, MessageProgress, ProgressTracker, type TurnCompletion } from './message-progress.js'
-import { notice, replyText, withReplyLocale } from './command-locale.js'
+import { notice, replyText, withReplyLocale, type LocalizedTextValue } from './command-locale.js'
 import { FileDelivery, type DeliverySession } from './file-delivery.js'
 import { ChatCommands } from './chat-commands.js'
 import { canExecuteCommand, normalizeCommandPermissions, type CommandPermissions } from './command-permissions.js'
@@ -122,7 +122,7 @@ interface ApprovalRequestLike {
   toolName?: string
   callId?: string
   reason?: string
-  displayReason?: { readonly en?: string; readonly [locale: string]: string | undefined }
+  displayReason?: LocalizedTextValue
   signal?: AbortSignal
 }
 

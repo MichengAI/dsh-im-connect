@@ -1750,4 +1750,38 @@ test('审批参数做关键字段紧凑摘要、保留完整路径且超长截�
   assert.equal(customText.includes('111'), true)
   custom.inbound({ chatId: 'user-1', userId: 'user-1', text: '批准', kind: 'dm', messageId: 'ok-custom' })
   assert.equal(await customPending, 'allowed-once')
+
+  // 4. 多行及超长命令保留换行边界与尾部危险操作，且不丢失按钮
+  const cmdCards = []
+  const cmdBox = makeEngine(t, undefined, undefined, {}, {
+    sendChoices: async (_msg, text, buttons) => { cmdCards.push({ text, buttons }) },
+  })
+  t.after(() => cmdBox.engine.dispose())
+  cmdBox.engine.addAllowed('telegram', 'user-1')
+  const cmdPending = cmdBox.handlers['approval/request']({
+    agent: {
+      id: cmdBox.dmSessionId,
+      session: {
+        id: cmdBox.dmSessionId,
+        events: [{
+          type: 'tool/call',
+          data: {
+            callId: 'call-cmd-tail',
+            name: 'bash',
+            arguments: {
+              command: `set -e\ncd /repo\n${'echo step\n'.repeat(60)}rm -rf /important/dir`,
+            },
+          },
+        }],
+      },
+    },
+    toolName: 'bash',
+    callId: 'call-cmd-tail',
+  }, async () => assert.fail('IM 会话不应交回网页'))
+  await waitFor(() => cmdCards.length === 1)
+  assert.equal(cmdCards[0].buttons.length, 2)
+  assert.equal(cmdCards[0].text.includes('set -e\ncd /repo'), true)
+  assert.equal(cmdCards[0].text.includes('rm -rf /important/dir'), true)
+  cmdBox.inbound({ chatId: 'user-1', userId: 'user-1', text: '', actionToken: cmdCards[0].buttons[0].token, messageId: 'ok-cmd-tail' })
+  assert.equal(await cmdPending, 'allowed-once')
 })
