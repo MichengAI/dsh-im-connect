@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.61] - 2026-12-12
+
+### DeepSeek Harness 0.3 Compatibility
+
+- **Supports DeepSeek Harness 0.3 hosts**: The plugin now runs on the `0.3` generation (verified on `0.3.0-alpha.1`) while keeping full support for `0.2.2-rc.1` through `0.2.3-alpha.4`, so channels, sidebar tabs, IM Assistant settings, `/models`, `/model` and `/reasoning` keep working after the host upgrade. The supported range is now `>=0.2.2-rc.1 <0.4.0-0`, and the `0.4.0` generation is still rejected by the version gate.
+- **Rewound sessions can be continued from IM**: When you retract a message in Chat and DeepSeek Harness continues in the new rewound conversation, that conversation is now listed and selectable with `/sessions` (or `/menu sessions`), and `/session <id>` attaches to it like any other conversation. Subagent and side conversations stay out of the list as before.
+- **Archived or replaced sessions answer instead of staying silent**: If the conversation bound to a chat was archived on the web, or was replaced by a rewind, ordinary messages and `/steer` no longer submit into a dead end and wait forever. The bot now replies right away with what happened and how to continue — pick another conversation with `/sessions`, start fresh with `/new`, or restore the session on the web.
+- **Only real conversations appear in the IM task list**: Background and side conversations created by newer hosts are filtered out of the task picker, so the list matches what you see in the Chat sidebar.
+
 ## [1.0.60] - 2026-12-09
 
 ### Approval Prompt Readability & Action Preservation (#111)
