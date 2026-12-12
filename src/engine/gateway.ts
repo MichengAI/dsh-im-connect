@@ -469,6 +469,20 @@ export class ImEngine {
     })
   }
 
+  /** 归档集合来自宿主全局 archive 集；读取失败时按“未归档”处理，不能用异常拦住正常消息。 */
+  private isArchivedSession(sessionId: string): boolean {
+    try {
+      const registry = (this.ctx as unknown as { get?: (name: string, strict?: boolean) => unknown }).get?.('workspaceRegistry', false) as
+        | { archivedSessionIds?: readonly unknown[] }
+        | undefined
+      const ids = registry?.archivedSessionIds
+      if (!Array.isArray(ids)) return false
+      return ids.some((id) => String(id) === sessionId)
+    } catch {
+      return false
+    }
+  }
+
   private isActorAuthorized(channelId: string, channel: ChannelAdapter, msg: ImMessage): boolean {
     if (channel.authorizes?.(msg.userId ?? '') === false) return false
     if (msg.kind === 'group') {
@@ -798,6 +812,13 @@ export class ImEngine {
       const title = initialTitle || fallbackTitle
       const idleLimitMs = Math.max(0, (this.resolveConfig(channel.id).sessionIdleMinutes ?? 0) * 60_000)
       if (idleLimitMs > 0 && !signal.aborted) await this.rotateIdleSession(channel, kind, msg, title, idleLimitMs)
+      // 已归档（含被 rewind 替代）的会话再提交只会换到一个没有正文的 blocked 回合，这里先给出可操作提示。
+      const bound = this.router.lookup(channel.id, kind, msg.chatId)
+      if (bound && this.isArchivedSession(bound.sessionId)) {
+        this.log(`[${channel.id}] 会话 ${bound.sessionId} 已归档，未提交消息`)
+        await this.deliver(channel, msg.chatId, notice(this.ctx, '当前会话已归档或被回退替代，消息没有提交。请在网页恢复会话后重试，或发送 /sessions 选择其他会话。'))
+        return
+      }
       const binding = await this.router.getOrCreate(channel.id, kind, msg.chatId, title)
       this.router.touch(channel.id, kind, msg.chatId)
       if (initialTitle) this.router.setTitle(binding.sessionId, initialTitle, 'message')

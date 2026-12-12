@@ -268,6 +268,8 @@ export const commandEnglish = {
     "This session is unavailable. Send /sessions to choose another.",
   "请先在 Chat 恢复该归档会话。":
     "Restore this archived session in Chat first.",
+  "当前会话已归档或被回退替代，消息没有提交。请在网页恢复会话后重试，或发送 /sessions 选择其他会话。":
+    "This session is archived or was replaced by a rewind, so the message was not submitted. Restore it on the web, or send /sessions to choose another session.",
   "会话工作区归属无效。": "The session has an invalid workspace association.",
   "目标会话正在运行，请在 Chat 停止后再切换。":
     "The target session is running. Stop it in Chat before switching.",

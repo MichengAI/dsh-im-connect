@@ -222,6 +222,7 @@ export declare const commandEnglish: {
     readonly "\u8BE6\u7EC6\u72B6\u6001\uFF1A/status": "Detailed status: /status";
     readonly "\u4F1A\u8BDD\u4E0D\u5B58\u5728\u6216\u4E0D\u662F\u53EF\u63A5\u5165\u7684\u666E\u901A\u4F1A\u8BDD\u3002": "This session is unavailable. Send /sessions to choose another.";
     readonly "\u8BF7\u5148\u5728 Chat \u6062\u590D\u8BE5\u5F52\u6863\u4F1A\u8BDD\u3002": "Restore this archived session in Chat first.";
+    readonly "\u5F53\u524D\u4F1A\u8BDD\u5DF2\u5F52\u6863\u6216\u88AB\u56DE\u9000\u66FF\u4EE3\uFF0C\u6D88\u606F\u6CA1\u6709\u63D0\u4EA4\u3002\u8BF7\u5728\u7F51\u9875\u6062\u590D\u4F1A\u8BDD\u540E\u91CD\u8BD5\uFF0C\u6216\u53D1\u9001 /sessions \u9009\u62E9\u5176\u4ED6\u4F1A\u8BDD\u3002": "This session is archived or was replaced by a rewind, so the message was not submitted. Restore it on the web, or send /sessions to choose another session.";
     readonly "\u4F1A\u8BDD\u5DE5\u4F5C\u533A\u5F52\u5C5E\u65E0\u6548\u3002": "The session has an invalid workspace association.";
     readonly "\u76EE\u6807\u4F1A\u8BDD\u6B63\u5728\u8FD0\u884C\uFF0C\u8BF7\u5728 Chat \u505C\u6B62\u540E\u518D\u5207\u6362\u3002": "The target session is running. Stop it in Chat before switching.";
     readonly "\u5DF2\u5207\u6362\u4F1A\u8BDD\uFF1A{0}\n\u5DE5\u4F5C\u533A\uFF1A{1}\n\u63A5\u4E0B\u6765\u7684\u6D88\u606F\u4F1A\u53D1\u9001\u5230\u6B64\u4F1A\u8BDD\u3002": "Switched to: {0}\nWorkspace: {1}\nYour next messages will go to this session.";

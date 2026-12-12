@@ -110,6 +110,8 @@ export declare class ImEngine {
     private cancelSessionInteractions;
     private isAuthorized;
     private accessDecision;
+    /** 归档集合来自宿主全局 archive 集；读取失败时按“未归档”处理，不能用异常拦住正常消息。 */
+    private isArchivedSession;
     private isActorAuthorized;
     private rejectUnauthorized;
     private handleInbound;

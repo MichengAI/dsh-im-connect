@@ -157,6 +157,38 @@ test('删除通知后存储查询失败时保留频道索引', async t => {
   } finally { f.engine.dispose() }
 })
 
+test('绑定会话已归档或被回退替代时，普通消息回一句可操作提示而不是静默丢弃', async t => {
+  const archived = []
+  const f = makeEngine(t, undefined, undefined, { workspaceRegistry: { archivedSessionIds: archived } })
+  f.engine.addAllowed('telegram', 'user-1')
+  let followed = 0
+  f.ctx.agents.get = () => ({ followup() { followed += 1 } })
+  try {
+    archived.push(f.dmSessionId)
+    t.after(() => f.engine.dispose())
+    f.inbound({ chatId: 'user-1', userId: 'user-1', kind: 'dm', text: '继续', messageId: 'archived-1' })
+    await waitFor(() => f.sent.length === 1)
+    assert.match(f.sent[0].text, /归档|回退/)
+    assert.match(f.sent[0].text, /\/sessions/)
+    assert.equal(followed, 0, '已归档会话不得再向宿主提交，否则只会得到一个没有回执的 blocked 回合')
+  } finally { f.engine.dispose() }
+})
+
+test('归档查询失败时不能把普通消息当成已归档', async t => {
+  const f = makeEngine(t, undefined, undefined, {
+    workspaceRegistry: { get archivedSessionIds() { throw new Error('registry unavailable') } },
+  })
+  f.engine.addAllowed('telegram', 'user-1')
+  let followed = 0
+  f.ctx.agents.get = () => ({ followup() { followed += 1 } })
+  try {
+    t.after(() => f.engine.dispose())
+    f.inbound({ chatId: 'user-1', userId: 'user-1', kind: 'dm', text: '继续', messageId: 'archived-unknown' })
+    await waitFor(() => followed === 1)
+    assert.equal(f.sent.length, 0)
+  } finally { f.engine.dispose() }
+})
+
 test('workspace 接续的普通 Host ID 会话回传回复、标题及审批，未绑定会话不回传', async t => {
   const { engine, sent, handlers, store, inbound } = makeEngine(t)
   engine.addAllowed('telegram', 'user-1')
