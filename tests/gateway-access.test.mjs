@@ -189,6 +189,26 @@ test('归档查询失败时不能把普通消息当成已归档', async t => {
   } finally { f.engine.dispose() }
 })
 
+test('归档集合读不到时每引擎只告警一次，不逐条刷日志', async t => {
+  const logs = []
+  const f = makeEngine(t, undefined, undefined, {
+    workspaceRegistry: { get archivedSessionIds() { throw new Error('registry unavailable') } },
+  }, { log: (line) => logs.push(line) })
+  f.engine.addAllowed('telegram', 'user-1')
+  // 关闭合并窗口，否则两条消息会被并成一次注入，测不出告警频率。
+  f.engine.channels.get('telegram').skipMerge = true
+  let followed = 0
+  f.ctx.agents.get = () => ({ followup() { followed += 1 } })
+  try {
+    t.after(() => f.engine.dispose())
+    f.inbound({ chatId: 'user-1', userId: 'user-1', kind: 'dm', text: '一', messageId: 'warn-once-1' })
+    await waitFor(() => followed === 1)
+    f.inbound({ chatId: 'user-1', userId: 'user-1', kind: 'dm', text: '二', messageId: 'warn-once-2' })
+    await waitFor(() => followed === 2)
+    assert.equal(logs.filter(line => line.includes('[im-archive]')).length, 1, '同一引擎实例只应告警一次')
+  } finally { f.engine.dispose() }
+})
+
 test('workspace 接续的普通 Host ID 会话回传回复、标题及审批，未绑定会话不回传', async t => {
   const { engine, sent, handlers, store, inbound } = makeEngine(t)
   engine.addAllowed('telegram', 'user-1')
@@ -297,7 +317,7 @@ function makeEngine(t, onUnauthorized, sendImpl, services = {}, options = {}) {
     agentPreset: 'standard',
     mergeTimeoutSecs: 1,
     permissionPreset: 'danger-full-access',
-  }, () => undefined, onUnauthorized, undefined, options.resolvePrivateAccess, options.resolveCommandPermissions, undefined, [0], undefined, options.resolveGroupAccess)
+  }, options.log ?? (() => undefined), onUnauthorized, undefined, options.resolvePrivateAccess, options.resolveCommandPermissions, undefined, [0], undefined, options.resolveGroupAccess)
   const sent = []
   let inbound
   engine.register({
