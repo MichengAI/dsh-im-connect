@@ -103,16 +103,30 @@ jobs:
               "@deepseek-ai/dsh-session-data@${ver}"
             )
           elif [[ "$ver" == 0.3.* ]]; then
-            cordis="4.2.0-alpha.4"
-            schema="3.20.0-alpha.4"
-            extra_auth_pkgs=(
-              "@deepseek-ai/cordis-plugin-include@1.2.0-alpha.4"
-              "@deepseek-ai/cordis-plugin-loader@1.2.0-alpha.4"
-              "@deepseek-ai/cordis-plugin-group@1.2.0-alpha.4"
-              "@deepseek-ai/dsh-host-authentication-token@${ver}"
-              "@deepseek-ai/dsh-session-store@${ver}"
-              "@deepseek-ai/dsh-session-data@${ver}"
-            )
+            if [[ "$ver" == 0.3.0-rc* ]]; then
+              # 0.3.0-rc.1 起官方把 Cordis 与 Schemastery 转为稳定版
+              cordis="4.2.0"
+              schema="3.20.0"
+              extra_auth_pkgs=(
+                "@deepseek-ai/cordis-plugin-include@1.2.0"
+                "@deepseek-ai/cordis-plugin-loader@1.2.0"
+                "@deepseek-ai/cordis-plugin-group@1.2.0"
+                "@deepseek-ai/dsh-host-authentication-token@${ver}"
+                "@deepseek-ai/dsh-session-store@${ver}"
+                "@deepseek-ai/dsh-session-data@${ver}"
+              )
+            else
+              cordis="4.2.0-alpha.4"
+              schema="3.20.0-alpha.4"
+              extra_auth_pkgs=(
+                "@deepseek-ai/cordis-plugin-include@1.2.0-alpha.4"
+                "@deepseek-ai/cordis-plugin-loader@1.2.0-alpha.4"
+                "@deepseek-ai/cordis-plugin-group@1.2.0-alpha.4"
+                "@deepseek-ai/dsh-host-authentication-token@${ver}"
+                "@deepseek-ai/dsh-session-store@${ver}"
+                "@deepseek-ai/dsh-session-data@${ver}"
+              )
+            fi
           fi
           pkgs=(
             "@deepseek-ai/cordis@${cordis}"
@@ -143,13 +157,30 @@ jobs:
               "@deepseek-ai/cordis-plugin-group@1.2.0-alpha.3"
             )
           elif [[ "$ver" == 0.3.* ]]; then
-            cordis="4.2.0-alpha.4"
-            schema="3.20.0-alpha.4"
-            extra_file_pkgs=(
-              "@deepseek-ai/cordis-plugin-include@1.2.0-alpha.4"
-              "@deepseek-ai/cordis-plugin-loader@1.2.0-alpha.4"
-              "@deepseek-ai/cordis-plugin-group@1.2.0-alpha.4"
-            )
+            if [[ "$ver" == 0.3.0-rc* ]]; then
+              # 0.3.0-rc.1 起官方把 Cordis 与 Schemastery 转为稳定版
+              cordis="4.2.0"
+              schema="3.20.0"
+              extra_file_pkgs=(
+                "@deepseek-ai/cordis-plugin-include@1.2.0"
+                "@deepseek-ai/cordis-plugin-loader@1.2.0"
+                "@deepseek-ai/cordis-plugin-group@1.2.0"
+                "@deepseek-ai/dsh-host-authentication-token@${ver}"
+                "@deepseek-ai/dsh-session-store@${ver}"
+                "@deepseek-ai/dsh-session-data@${ver}"
+              )
+            else
+              cordis="4.2.0-alpha.4"
+              schema="3.20.0-alpha.4"
+              extra_file_pkgs=(
+                "@deepseek-ai/cordis-plugin-include@1.2.0-alpha.4"
+                "@deepseek-ai/cordis-plugin-loader@1.2.0-alpha.4"
+                "@deepseek-ai/cordis-plugin-group@1.2.0-alpha.4"
+                "@deepseek-ai/dsh-host-authentication-token@${ver}"
+                "@deepseek-ai/dsh-session-store@${ver}"
+                "@deepseek-ai/dsh-session-data@${ver}"
+              )
+            fi
           fi
           pkgs=(
             "@deepseek-ai/cordis@${cordis}"
