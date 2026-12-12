@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.62] - 2026-12-13
+
+### DeepSeek Harness 0.3 Compatibility
+
+- **Verification baseline moved to **: channels, sidebar tabs, IM Assistant settings and the , ,  commands are now developed and verified against the newest  release candidate. Every host from  upward keeps working exactly as before.
+- **Support matrix trimmed to milestone hosts**: compatibility is verified on , ,  and ; the intermediate alpha releases in between are no longer verified separately.
+
 ## [1.0.61] - 2026-12-12
 
 ### DeepSeek Harness 0.3 Compatibility
