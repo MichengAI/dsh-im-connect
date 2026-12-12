@@ -15,6 +15,11 @@ interface Selection { provider: string; model: string; reasoningEffort?: string 
 interface Model { id: string; name: string; reasoning?: { efforts: Array<{ id: string; name: string }>; defaultEffort?: string } }
 interface Catalog { default: Selection; groups: Array<{ id: string; models: Model[] }> }
 interface Row { sessionId: string; cwd?: string; running?: boolean; origin?: string; projections?: { values?: { title?: string } } }
+
+/** IM /sessions 与 /menu sessions 可接续的普通会话：保留无 origin 与 0.3.0+ 的 rewind 普通子会话，排除 subagent/side 等附属会话。 */
+function isSelectableSession(row: Row): boolean {
+  return !row.origin || row.origin === 'rewind'
+}
 interface Workspace { workspaceId: string; title?: string; path: string; sessionIds: string[] }
 interface HistoryEvent { type: string; data?: { message?: { role?: string; content?: Array<{ type: string; text?: string }> }; content?: Array<{ type: string; text?: string }>; source?: { kind?: string } } }
 interface Snapshot { projections?: { values?: { agentPreset?: string | null; permissions?: { currentValue: string; options?: Array<{ value: string; name: string }> }; goal?: { goal: { phase: string } } | null; modelSelection?: { next?: Selection; lastUsed?: Selection } } }; records: Array<{ type: string; event?: HistoryEvent }> }
@@ -247,7 +252,7 @@ export class ChatCommands {
       if (section === 'sessions') {
         const rows = await this.listSessions(signal)
         const workspaces = await this.workspaces(signal)
-        choices = rows.filter(row => !row.origin && !row.running && row.sessionId !== current?.sessionId && !workspaces.archivedSessionIds.includes(row.sessionId)
+        choices = rows.filter(row => isSelectableSession(row) && !row.running && row.sessionId !== current?.sessionId && !workspaces.archivedSessionIds.includes(row.sessionId)
           && !this.router.isBoundElsewhere?.(row.sessionId, channel.id, kind, msg.chatId)).map(row => ({ label: oneLine(row.projections?.values?.title || row.sessionId), value: `/session ${row.sessionId}` }))
       } else if (section === 'workspaces') {
         choices = (await this.workspaces(signal)).items.map(item => ({ label: oneLine(item.title ? `${item.title} · ${item.path}` : item.path), value: `/workspace ${item.path}` }))
@@ -352,7 +357,7 @@ export class ChatCommands {
     if (command === 'sessions' || command === 'sessionlist') {
       const page = input ? Number(input) : 1
       if (!Number.isInteger(page) || page < 1) throw new Error(replyText('用法：/sessions [页码]'))
-      const rows = (await this.listSessions(signal)).filter((row) => !row.origin)
+      const rows = (await this.listSessions(signal)).filter(isSelectableSession)
       this.remember(scope + ':sessions', rows.map((row) => row.sessionId))
       if (!rows.length) return replyText('暂无可接续会话。') + related(replyText('直接发送消息，或 /new 开始聊天'))
       const pages = Math.ceil(rows.length / 10)
@@ -376,7 +381,7 @@ export class ChatCommands {
       }
       const id = this.resolve(scope + ':sessions', input)
       const rows = await this.listSessions(signal)
-      const row = rows.find((item) => item.sessionId === id && !item.origin)
+      const row = rows.find((item) => item.sessionId === id && isSelectableSession(item))
       if (!row) throw new Error(replyText('会话不存在或不是可接入的普通会话。'))
       const workspace = await this.workspaces(signal)
       if (workspace.archivedSessionIds.includes(id)) throw new Error(replyText('请先在 Chat 恢复该归档会话。'))

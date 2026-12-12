@@ -921,3 +921,41 @@ test('0.2.3-alpha.4 modelController.catalog 与旧版 sessionController.modelCat
   delete f.services.modelController
   await assert.rejects(f.run('/models'), /不支持 modelCatalog/)
 })
+
+test('0.3.0-alpha.1 origin=rewind 普通子会话可在 /menu sessions、/sessions 与 /session 中选择，附属 origin 仍被排除', async () => {
+  const shown = []
+  const f = fixture({ channel: { sendChoices() {}, choiceLimits: { maxButtons: 6, maxTextLength: 500 } }, showChoices: async (_ch, _msg, text, choices) => { shown.push({ text, choices }); return '' } })
+  f.rows.splice(
+    0,
+    f.rows.length,
+    { sessionId: 's1', cwd: 'D:\\one', running: false },
+    { sessionId: 's-rewind', cwd: 'D:\\one', running: false, origin: 'rewind', projections: { values: { title: '回退后的对话' } } },
+    { sessionId: 's-subagent', cwd: 'D:\\one', running: false, origin: 'subagent', projections: { values: { title: '子代理' } } },
+    { sessionId: 's-side', cwd: 'D:\\one', running: false, origin: 'side', projections: { values: { title: '分支对话' } } },
+    { sessionId: 's-other', cwd: 'D:\\one', running: false, origin: 'background', projections: { values: { title: '后台任务' } } },
+  )
+  f.services.workspaceController.follow = async function* () {
+    yield { type: 'baseline', value: { items: [{ workspaceId: 'w1', path: 'D:\\one', sessionIds: ['s1', 's-rewind', 's-subagent', 's-side', 's-other'] }], archivedSessionIds: [] } }
+  }
+
+  await f.run('/menu sessions')
+  assert.deepEqual(shown[0].choices.map(c => c.value).filter(v => v.startsWith('/session ')), ['/session s-rewind'])
+
+  await f.run('/sessions')
+  assert.deepEqual(shown[1].choices.map(c => c.value).filter(v => v.startsWith('/session ')), ['/session s-rewind'])
+  assert.equal(shown[1].text, '选择会话 · 1/1')
+  assert.ok(shown[1].choices.some(c => /回退后的对话/.test(c.label)))
+
+  await assert.rejects(f.run('/session s-subagent'), /不是可接入的普通会话/)
+  await assert.rejects(f.run('/session s-side'), /不是可接入的普通会话/)
+  await assert.rejects(f.run('/session s-other'), /不是可接入的普通会话/)
+
+  await f.run('/session s-rewind')
+  assert.equal(f.calls.find(c => c[0] === 'bind')[4], 's-rewind')
+
+  const plain = fixture()
+  plain.rows.splice(0, plain.rows.length, ...f.rows)
+  const textList = await plain.run('/sessions')
+  assert.match(textList, /s-rewind/)
+  assert.doesNotMatch(textList, /s-subagent|s-side|s-other/)
+})

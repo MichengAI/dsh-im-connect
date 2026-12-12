@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -610,9 +611,18 @@ async function createContractSession(root, sessionId) {
   const sid = dshSession.SessionId(sessionId)
   if (typeof dshSession.Session?.create === 'function') return dshSession.Session.create(sid)
   const { Session } = await import(pathToFileURL(join(root, 'dsh-session-store/lib/index.js')).href)
-  const { ArraySessionData } = await import(pathToFileURL(join(root, 'dsh-session-data/lib/index.js')).href)
+  const { ArraySessionData, SessionDataService } = await import(pathToFileURL(join(root, 'dsh-session-data/lib/index.js')).href)
+  let service
+  if (typeof SessionDataService === 'function') {
+    const req = createRequire(join(root, 'dsh-session-data/package.json'))
+    const { Context } = await import(pathToFileURL(req.resolve('@deepseek-ai/cordis')).href)
+    service = new class extends SessionDataService {
+      createData() { throw new Error('not implemented') }
+      open() { throw new Error('not implemented') }
+    }(new Context())
+  }
   const log = dshSession.checkSessionLog(sid, dshSession.buildSessionHeader(sid), undefined, undefined, 'snapshot')
-  return Session.fromData(new ArraySessionData(log), { mode: 'create' })
+  return Session.fromData(new ArraySessionData(log, service), { mode: 'create' })
 }
 
 for (const eventType of ['tool/call', 'tool/code-dispatch-start', 'tool/ptc-dispatch-start']) {

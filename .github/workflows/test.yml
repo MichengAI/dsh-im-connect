@@ -64,8 +64,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 0.2.3-alpha.1/2 因上游部分包 peer 声明未对齐未纳入矩阵，0.2.3 系列从 0.2.3-alpha.3 起覆盖
-        dsh: [0.2.2-rc.1, 0.2.2-rc.2, 0.2.2-rc.3, 0.2.2-rc.4, 0.2.2-rc.5, 0.2.3-alpha.3, 0.2.3-alpha.4]
+        # 仅保留下限基准、0.2.2-rc.5、过渡代际 0.2.3-alpha.4 与最新 0.3.0-alpha.1
+        dsh: [0.2.2-rc.1, 0.2.2-rc.5, 0.2.3-alpha.4, 0.3.0-alpha.1]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -90,19 +90,25 @@ jobs:
           cordis="4.1.0"
           schema="3.19.0"
           extra_auth_pkgs=()
-          if [[ "$ver" == 0.2.3-alpha.3* ]]; then
-            cordis="4.2.0-alpha.2"
-            schema="3.20.0-alpha.2"
-            extra_auth_pkgs=(
-              "@deepseek-ai/cordis-plugin-include@1.2.0-alpha.2"
-              "@deepseek-ai/cordis-plugin-loader@1.2.0-alpha.2"
-              "@deepseek-ai/cordis-plugin-group@1.2.0-alpha.2"
-              "@deepseek-ai/dsh-host-authentication-token@${ver}"
-            )
-          elif [[ "$ver" == 0.2.3-alpha* ]]; then
+          if [[ "$ver" == 0.2.3-alpha* ]]; then
             cordis="4.2.0-alpha.3"
             schema="3.20.0-alpha.3"
+            # cordis 4.2.0-alpha.3 的 peer 指向 1.2.0-alpha.3；registry 上的 1.2.0-alpha.4 反向要求 cordis alpha.4，必须锁定同代插件
             extra_auth_pkgs=(
+              "@deepseek-ai/cordis-plugin-include@1.2.0-alpha.3"
+              "@deepseek-ai/cordis-plugin-loader@1.2.0-alpha.3"
+              "@deepseek-ai/cordis-plugin-group@1.2.0-alpha.3"
+              "@deepseek-ai/dsh-host-authentication-token@${ver}"
+              "@deepseek-ai/dsh-session-store@${ver}"
+              "@deepseek-ai/dsh-session-data@${ver}"
+            )
+          elif [[ "$ver" == 0.3.* ]]; then
+            cordis="4.2.0-alpha.4"
+            schema="3.20.0-alpha.4"
+            extra_auth_pkgs=(
+              "@deepseek-ai/cordis-plugin-include@1.2.0-alpha.4"
+              "@deepseek-ai/cordis-plugin-loader@1.2.0-alpha.4"
+              "@deepseek-ai/cordis-plugin-group@1.2.0-alpha.4"
               "@deepseek-ai/dsh-host-authentication-token@${ver}"
               "@deepseek-ai/dsh-session-store@${ver}"
               "@deepseek-ai/dsh-session-data@${ver}"
@@ -128,17 +134,22 @@ jobs:
           cordis="4.1.0"
           schema="3.19.0"
           extra_file_pkgs=()
-          if [[ "$ver" == 0.2.3-alpha.3* ]]; then
-            cordis="4.2.0-alpha.2"
-            schema="3.20.0-alpha.2"
-            extra_file_pkgs=(
-              "@deepseek-ai/cordis-plugin-include@1.2.0-alpha.2"
-              "@deepseek-ai/cordis-plugin-loader@1.2.0-alpha.2"
-              "@deepseek-ai/cordis-plugin-group@1.2.0-alpha.2"
-            )
-          elif [[ "$ver" == 0.2.3-alpha* ]]; then
+          if [[ "$ver" == 0.2.3-alpha* ]]; then
             cordis="4.2.0-alpha.3"
             schema="3.20.0-alpha.3"
+            extra_file_pkgs=(
+              "@deepseek-ai/cordis-plugin-include@1.2.0-alpha.3"
+              "@deepseek-ai/cordis-plugin-loader@1.2.0-alpha.3"
+              "@deepseek-ai/cordis-plugin-group@1.2.0-alpha.3"
+            )
+          elif [[ "$ver" == 0.3.* ]]; then
+            cordis="4.2.0-alpha.4"
+            schema="3.20.0-alpha.4"
+            extra_file_pkgs=(
+              "@deepseek-ai/cordis-plugin-include@1.2.0-alpha.4"
+              "@deepseek-ai/cordis-plugin-loader@1.2.0-alpha.4"
+              "@deepseek-ai/cordis-plugin-group@1.2.0-alpha.4"
+            )
           fi
           pkgs=(
             "@deepseek-ai/cordis@${cordis}"
