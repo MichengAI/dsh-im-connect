@@ -25,6 +25,7 @@ import { SessionMapStore } from './session-store.js'
 import { readSessionHistory } from './session-history.js'
 import { TopicTitleStore, clampTopicName, type TopicMode } from './topic-title.js'
 import { type ChatKind } from './session-id.js'
+import { archiveStateOf } from './session-archive.js'
 import { decideAccess } from './access.js'
 import { splitText } from './split.js'
 import { describeToolCall, formatThinkingChars, formatToolDuration } from './status-line.js'
@@ -175,6 +176,8 @@ export class ImEngine {
   private readonly streamHints = new Map<string, StreamHint>()
   private readonly disposeEvents: Array<() => void> = []
   private readonly wrappedUserQuestionServices = new WeakSet<object>()
+  /** 归档集合读不到时只告警一次，避免每条消息刷日志。 */
+  private archivedUnknownWarned = false
   private legacyServiceTimer?: NodeJS.Timeout
   private disposed = false
   private readonly questionSelections = new Map<string, Set<number>>()
@@ -469,18 +472,14 @@ export class ImEngine {
     })
   }
 
-  /** 归档集合来自宿主全局 archive 集；读取失败时按“未归档”处理，不能用异常拦住正常消息。 */
+  /** 归档集合来自宿主全局 archive 集；读不到注册表时按“未归档”处理，只告警一次。 */
   private isArchivedSession(sessionId: string): boolean {
-    try {
-      const registry = (this.ctx as unknown as { get?: (name: string, strict?: boolean) => unknown }).get?.('workspaceRegistry', false) as
-        | { archivedSessionIds?: readonly unknown[] }
-        | undefined
-      const ids = registry?.archivedSessionIds
-      if (!Array.isArray(ids)) return false
-      return ids.some((id) => String(id) === sessionId)
-    } catch {
-      return false
+    const state = archiveStateOf(this.ctx as unknown as { get?(name: string, strict?: boolean): unknown }, sessionId)
+    if (state === 'unknown' && !this.archivedUnknownWarned) {
+      this.archivedUnknownWarned = true
+      this.log('[im-archive] 暂时读不到 workspaceRegistry.archivedSessionIds，归档判定按未归档放行')
     }
+    return state === 'archived'
   }
 
   private isActorAuthorized(channelId: string, channel: ChannelAdapter, msg: ImMessage): boolean {
@@ -816,7 +815,7 @@ export class ImEngine {
       const bound = this.router.lookup(channel.id, kind, msg.chatId)
       if (bound && this.isArchivedSession(bound.sessionId)) {
         this.log(`[${channel.id}] 会话 ${bound.sessionId} 已归档，未提交消息`)
-        await this.deliver(channel, msg.chatId, notice(this.ctx, '当前会话已归档或被回退替代，消息没有提交。请在网页恢复会话后重试，或发送 /sessions 选择其他会话。'))
+        await this.deliver(channel, msg.chatId, notice(this.ctx, '当前会话已归档或被回退替代，消息没有提交。请发送 /sessions 选择其他会话，或发送 /new 开始新会话；也可以在网页恢复该会话后重试。'))
         return
       }
       const binding = await this.router.getOrCreate(channel.id, kind, msg.chatId, title)

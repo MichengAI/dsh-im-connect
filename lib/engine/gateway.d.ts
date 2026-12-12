@@ -66,6 +66,8 @@ export declare class ImEngine {
     private readonly streamHints;
     private readonly disposeEvents;
     private readonly wrappedUserQuestionServices;
+    /** 归档集合读不到时只告警一次，避免每条消息刷日志。 */
+    private archivedUnknownWarned;
     private legacyServiceTimer?;
     private disposed;
     private readonly questionSelections;
@@ -110,7 +112,7 @@ export declare class ImEngine {
     private cancelSessionInteractions;
     private isAuthorized;
     private accessDecision;
-    /** 归档集合来自宿主全局 archive 集；读取失败时按“未归档”处理，不能用异常拦住正常消息。 */
+    /** 归档集合来自宿主全局 archive 集；读不到注册表时按“未归档”处理，只告警一次。 */
     private isArchivedSession;
     private isActorAuthorized;
     private rejectUnauthorized;

@@ -959,3 +959,21 @@ test('0.3.0-alpha.1 origin=rewind 普通子会话可在 /menu sessions、/sessio
   assert.match(textList, /s-rewind/)
   assert.doesNotMatch(textList, /s-subagent|s-side|s-other/)
 })
+
+test('/steer 在已归档的当前会话上不提交补充指令，改为可操作提示', async () => {
+  const f = fixture()
+  f.services.workspaceRegistry = { archivedSessionIds: ['s1'] }
+  const text = await f.run('/steer 只改登录页')
+  assert.match(text, /归档|回退/)
+  assert.match(text, /\/sessions/)
+  assert.match(text, /\/new/)
+  assert.equal(f.calls.some(call => call[0] === 'prompt'), false, '归档会话上不得再向宿主提交 steer 提示')
+})
+
+test('/steer 在未归档会话上保持原有提交行为', async () => {
+  const f = fixture()
+  f.services.workspaceRegistry = { archivedSessionIds: ['another-session'] }
+  const text = await f.run('/steer 只改登录页')
+  assert.match(text, /补充指令已提交/)
+  assert.equal(f.calls.filter(call => call[0] === 'prompt').length, 1)
+})
