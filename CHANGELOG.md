@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.63] - 2026-12-15
+
+- **Verified compatibility with DeepSeek Harness `0.3.0-rc.2`**:
+  - **Latest host verified**: IM gateway connections, slash commands, file input/delivery, session exports, and the settings UI all work normally on DeepSeek Harness `0.3.0-rc.2`, preserving backward compatibility across `0.2.2-rc.1` through `0.3.x` (`<0.4.0-0`);
+  - **Support matrix streamlined**: CI contract verification and README compatibility documentation now cover milestone hosts `0.2.2-rc.1`, `0.2.2-rc.5`, `0.3.0-rc.1`, and `0.3.0-rc.2`, removing intermediate alpha releases from routine checks.
+
 ## [1.0.62] - 2026-12-13
 
 ### DeepSeek Harness 0.3 Compatibility
