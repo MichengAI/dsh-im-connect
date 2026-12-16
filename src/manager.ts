@@ -1425,6 +1425,7 @@ export class ChannelManager {
       id: string
       name: string
       description?: string
+      badge?: ModelBadge
       reasoning?: {
         efforts: Array<{ id: string; name: string; description?: string }>
         defaultEffort?: string
@@ -1434,9 +1435,10 @@ export class ChannelManager {
     const llm = (this.ctx as Context & {
       get?(name: string): {
         listProviders?: () => Array<{ id: string; name?: string }>
-        listModels?: (provider: string) => Promise<Array<{ id: string; name?: string; description?: string }>>
+        listModels?: (provider: string) => Promise<Array<{ id: string; name?: string; description?: string; badge?: unknown }>>
         resolveModelInfo?: (provider: string, model: string) => Promise<{
           description?: string
+          badge?: unknown
           reasoning?: {
             efforts: ReadonlyArray<{ id: string; name: string; description?: string }>
             defaultEffort?: string
@@ -1445,16 +1447,30 @@ export class ChannelManager {
       } | undefined
     }).get?.('llm')
     const providers = llm?.listProviders?.() ?? []
-    const out: Array<{ id: string; name: string; models: Array<{ id: string; name: string }> }> = []
+    const out: Array<{
+      id: string
+      name: string
+      models: Array<{
+        id: string
+        name: string
+        description?: string
+        badge?: ModelBadge
+        reasoning?: {
+          efforts: Array<{ id: string; name: string; description?: string }>
+          defaultEffort?: string
+        }
+      }>
+    }> = []
     for (const item of providers) {
       const models = llm?.listModels ? await llm.listModels(item.id).catch(() => []) : []
       out.push({
         id: item.id,
         name: item.name || item.id,
-        models: await Promise.all(models.map(async (model: { id: string; name?: string; description?: string }) => {
+        models: await Promise.all(models.map(async (model: { id: string; name?: string; description?: string; badge?: unknown }) => {
           const resolved = llm?.resolveModelInfo === undefined
             ? undefined
             : await llm.resolveModelInfo(item.id, model.id).catch(() => undefined)
+          const badge = normalizeModelBadge(resolved?.badge ?? model.badge)
           const reasoning = resolved?.reasoning === undefined
             ? undefined
             : {
@@ -1471,6 +1487,7 @@ export class ChannelManager {
             ...(resolved?.description ?? model.description) === undefined
               ? {}
               : { description: resolved?.description ?? model.description },
+            ...(badge === undefined ? {} : { badge }),
             ...(reasoning === undefined ? {} : { reasoning }),
           }
         })),
@@ -1884,5 +1901,42 @@ function sameAssistantModel(left: AssistantModel | undefined, right: AssistantMo
   return left?.provider === right.provider
     && left.model === right.model
     && left.reasoningEffort === right.reasoningEffort
+}
+
+type ModelBadgeTone = 'neutral' | 'info' | 'success' | 'warning'
+
+interface ModelBadge {
+  text: string | Record<string, string>
+  tone: ModelBadgeTone
+}
+
+const MODEL_BADGE_TONES = new Set<ModelBadgeTone>(['neutral', 'info', 'success', 'warning'])
+
+/** 校验并分离宿主下发的模型角标元数据；老宿主缺失或结构异常时安全忽略，未知 tone 回退为 neutral。 */
+function normalizeModelBadge(raw: unknown): ModelBadge | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const record = raw as { text?: unknown; tone?: unknown }
+  let text: string | Record<string, string> | undefined
+  if (typeof record.text === 'string') {
+    const trimmed = record.text.trim()
+    if (!trimmed) return undefined
+    text = trimmed
+  } else if (record.text && typeof record.text === 'object' && !Array.isArray(record.text)) {
+    const entries: Array<[string, string]> = []
+    for (const [locale, value] of Object.entries(record.text as Record<string, unknown>)) {
+      if (typeof value === 'string' && value.trim()) {
+        entries.push([locale, value.trim()])
+      }
+    }
+    if (entries.length === 0) return undefined
+    text = Object.fromEntries(entries)
+  } else {
+    return undefined
+  }
+  const rawTone = typeof record.tone === 'string' ? record.tone : undefined
+  const tone: ModelBadgeTone = rawTone && MODEL_BADGE_TONES.has(rawTone as ModelBadgeTone)
+    ? (rawTone as ModelBadgeTone)
+    : 'neutral'
+  return { text, tone }
 }
 

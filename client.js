@@ -15,6 +15,7 @@ window.__ModuleLoader__.load({
     const HostMenu = primitives.Menu;
     const HostModal = primitives.Modal;
     const HostSegmentedTabs = primitives.SegmentedTabs;
+    const HostTag = primitives.Tag;
     const HostTooltip = primitives.Tooltip;
     const PrimitiveSwitch = primitives.Switch;
     const PrimitiveSegmentedControl = primitives.SegmentedControl;
@@ -3990,7 +3991,7 @@ body:not([data-ds-dark-theme]) .ima-section-card{background:var(--dsw-alias-bg-l
                   const wanted = key(cwd);
                   return Boolean(wanted && items.some((item) => item && key(item.path) === wanted));
                 }
-                function BindModal({ ch, onClose, onConnected, catalog, permissions, agentPresets, workspaces, defaults, readMainSessionModel, createWorkspace, pickDirectory, modelT, permissionT, presetT, t = fallbackT }) {
+                function BindModal({ ch, onClose, onConnected, catalog, permissions, agentPresets, workspaces, defaults, readMainSessionModel, createWorkspace, pickDirectory, modelT, permissionT, presetT, resolveModelBadgeText, activeLocale, t = fallbackT }) {
       const hasQr = ch.kind === "qr" || ch.kind === "qr-or-credentials";
       const hasManual = ch.kind === "credentials" || ch.kind === "qr-or-credentials";
       const showTabs = hasQr && hasManual;
@@ -4192,6 +4193,8 @@ body:not([data-ds-dark-theme]) .ima-section-card{background:var(--dsw-alias-bg-l
             modelT,
             permissionT,
             presetT,
+            resolveModelBadgeText,
+            activeLocale,
             showAutoNameNote: true,
             segmentReplySupported: supportsSegmentReply(ch.id),
             t,
@@ -4277,12 +4280,57 @@ body:not([data-ds-dark-theme]) .ima-section-card{background:var(--dsw-alias-bg-l
       return leftRank - rightRank;
     }
 
-    function renderModelOptionLabel(item) {
-      const isOfficialFlash = (item.provider === "deepseek-account" || item.provider === "deepseek-official") && item.model === "deepseek-flash";
-      if (!isOfficialFlash) return item.label;
+    const MODEL_BADGE_TONES = new Set(["neutral", "info", "success", "warning"]);
+
+    function resolveLocalizedBadgeText(rawText, resolveText, activeLocale) {
+      if (typeof rawText === "string") {
+        const trimmed = rawText.trim();
+        return trimmed || null;
+      }
+      if (!rawText || typeof rawText !== "object" || Array.isArray(rawText)) return null;
+      const localized = {};
+      let hasText = false;
+      for (const [key, val] of Object.entries(rawText)) {
+        if (typeof val !== "string") continue;
+        const trimmed = val.trim();
+        if (!trimmed) continue;
+        localized[key.toLowerCase()] = trimmed;
+        hasText = true;
+      }
+      if (!hasText) return null;
+      if (typeof resolveText === "function") {
+        try {
+          const resolved = resolveText(rawText);
+          if (typeof resolved === "string" && resolved.trim()) return resolved.trim();
+        } catch {}
+      }
+      const localeKey = typeof activeLocale === "string" ? activeLocale.trim().toLowerCase() : "";
+      if (localeKey) {
+        if (localized[localeKey]) return localized[localeKey];
+        const base = localeKey.split("-")[0];
+        if (base && localized[base]) return localized[base];
+      }
+      if (localized.en) return localized.en;
+      return Object.values(localized)[0] || null;
+    }
+
+    function normalizeClientModelBadge(rawBadge, resolveText, activeLocale) {
+      if (!rawBadge || typeof rawBadge !== "object" || Array.isArray(rawBadge)) return null;
+      const text = resolveLocalizedBadgeText(rawBadge.text, resolveText, activeLocale);
+      if (!text) return null;
+      const tone = typeof rawBadge.tone === "string" && MODEL_BADGE_TONES.has(rawBadge.tone) ? rawBadge.tone : "neutral";
+      return { text, tone };
+    }
+
+    function renderModelOptionLabel(item, resolveText, activeLocale) {
+      const badge = normalizeClientModelBadge(item && item.badge, resolveText, activeLocale);
+      if (!badge) return item.label;
+      const tagEl = isHostComponent(HostTag)
+        ? React.createElement(HostTag, { tone: badge.tone }, badge.text)
+        : React.createElement(Tag, { color: badge.tone }, badge.text);
       return React.createElement("span", { style: { display: "inline-flex", alignItems: "center", gap: 6 } },
         React.createElement("span", null, item.label),
-        React.createElement(Tag, { color: "info" }, "1017")
+        tagEl
       );
     }
 
@@ -4385,6 +4433,7 @@ body:not([data-ds-dark-theme]) .ima-section-card{background:var(--dsw-alias-bg-l
             model: entry.id,
             label: entry.name || entry.id,
             description: entry.description,
+            badge: entry.badge,
             reasoning: entry.reasoning,
           })),
         };
@@ -4679,7 +4728,7 @@ body:not([data-ds-dark-theme]) .ima-section-card{background:var(--dsw-alias-bg-l
             popupMatchSelectWidth: false,
             options: modelGroups.map((group) => ({
               label: group.name,
-              options: group.models.map((item) => ({ value: item.value, label: renderModelOptionLabel(item) })),
+              options: group.models.map((item) => ({ value: item.value, label: renderModelOptionLabel(item, props.resolveModelBadgeText, props.activeLocale) })),
             })),
             notFoundContent: modelT("empty.models"),
             onChange: (next) => {
@@ -4909,7 +4958,7 @@ body:not([data-ds-dark-theme]) .ima-section-card{background:var(--dsw-alias-bg-l
       return { total: tokens.length, invalid };
     }
 
-    function AccountInspector({ account, catalog, permissions, agentPresets, workspaces, createWorkspace, pickDirectory, modelT, permissionT, presetT, t, onAction, onSave, busy }) {
+    function AccountInspector({ account, catalog, permissions, agentPresets, workspaces, createWorkspace, pickDirectory, modelT, permissionT, presetT, resolveModelBadgeText, activeLocale, t, onAction, onSave, busy }) {
       const [modal, modalHolder] = Modal.useModal();
       const [draft, setDraft] = useState(account);
       const [proxyModeDraft, setProxyModeDraft] = useState(account.proxyMode || "inherit");
@@ -5085,6 +5134,8 @@ body:not([data-ds-dark-theme]) .ima-section-card{background:var(--dsw-alias-bg-l
             modelT,
             permissionT,
             presetT,
+            resolveModelBadgeText,
+            activeLocale,
             workspaceLabel: t("account.currentWorkspace"),
             t,
           }),
@@ -5505,6 +5556,8 @@ body:not([data-ds-dark-theme]) .ima-section-card{background:var(--dsw-alias-bg-l
                     modelT: props.modelT,
                     permissionT: props.permissionT,
                     presetT: props.presetT,
+                    resolveModelBadgeText: props.resolveModelBadgeText,
+                    activeLocale: props.activeLocale,
                     t,
                     onAction,
                     onSave: saveAccount,
@@ -5521,6 +5574,8 @@ body:not([data-ds-dark-theme]) .ima-section-card{background:var(--dsw-alias-bg-l
           modelT: props.modelT,
           permissionT: props.permissionT,
           presetT: props.presetT,
+          resolveModelBadgeText: props.resolveModelBadgeText,
+          activeLocale: props.activeLocale,
           defaults: catalog,
           readMainSessionModel: props.readMainSessionModel,
           onClose: () => setEditing(null),
@@ -7142,8 +7197,16 @@ body:not([data-ds-dark-theme]) .ima-section-card{background:var(--dsw-alias-bg-l
         }));
       }
       function LocalizedSettingsPage(props) {
-        useSyncExternalStore(subscribeLocale, localeSnapshot, localeSnapshot);
-        return h(SettingsPage, Object.assign({}, props, { t, permissionT, modelT, presetT, readMainSessionModel: () => readMainSessionModel(ctx) }));
+        const locale = useSyncExternalStore(subscribeLocale, localeSnapshot, localeSnapshot);
+        return h(SettingsPage, Object.assign({}, props, {
+          t,
+          permissionT,
+          modelT,
+          presetT,
+          resolveModelBadgeText: typeof ctx.locale?.resolveText === "function" ? (text) => ctx.locale.resolveText(text) : undefined,
+          activeLocale: locale && locale.active,
+          readMainSessionModel: () => readMainSessionModel(ctx),
+        }));
       }
       openImSession = (id) => {
         try {
@@ -7729,6 +7792,8 @@ body:not([data-ds-dark-theme]) .ima-section-card{background:var(--dsw-alias-bg-l
     exports.resolveSkipInterimTextSelect = resolveSkipInterimTextSelect;
     exports.skipInterimTextPatch = skipInterimTextPatch;
     exports.filterAccountPlatformPayload = filterAccountPlatformPayload;
+    exports.renderModelOptionLabel = renderModelOptionLabel;
+    exports.AccountSettingsPicker = AccountSettingsPicker;
     return module.exports;
   },
 });
