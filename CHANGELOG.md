@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.64] - 2026-12-16
+
+### Model Selector & UI Fixes
+
+- **Dynamic model badges from host catalog**: The model dropdown in the IM Assistant channel binding and account settings modal no longer displays a hardcoded `1017` badge for DeepSeek Flash models. It now renders the badge label, localized text, and status tone provided by the host model listing—automatically updating or hiding the badge when official models change.
+
 ## [1.0.63] - 2026-12-15
 
 - **Verified compatibility with DeepSeek Harness `0.3.0-rc.2`**:
