@@ -64,8 +64,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 仅保留下限基准、0.2.2-rc.5 与 0.3.0-rc.1 / 0.3.0-rc.2
-        dsh: [0.2.2-rc.1, 0.2.2-rc.5, 0.3.0-rc.1, 0.3.0-rc.2]
+        # 仅保留下限基准、0.2.2-rc.5 与 0.3.0-rc.1 / 0.3.0-rc.2 / 0.3.0-rc.3
+        dsh: [0.2.2-rc.1, 0.2.2-rc.5, 0.3.0-rc.1, 0.3.0-rc.2, 0.3.0-rc.3]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -103,7 +103,7 @@ jobs:
               "@deepseek-ai/dsh-session-data@${ver}"
             )
           elif [[ "$ver" == 0.3.* ]]; then
-            if [[ "$ver" == 0.3.0-rc* ]]; then
+            if [[ "$ver" == 0.3.0-rc.1 || "$ver" == 0.3.0-rc.2 ]]; then
               # 0.3.0-rc.1 起官方把 Cordis 与 Schemastery 转为稳定版
               cordis="4.2.0"
               schema="3.20.0"
@@ -111,6 +111,18 @@ jobs:
                 "@deepseek-ai/cordis-plugin-include@1.2.0"
                 "@deepseek-ai/cordis-plugin-loader@1.2.0"
                 "@deepseek-ai/cordis-plugin-group@1.2.0"
+                "@deepseek-ai/dsh-host-authentication-token@${ver}"
+                "@deepseek-ai/dsh-session-store@${ver}"
+                "@deepseek-ai/dsh-session-data@${ver}"
+              )
+            elif [[ "$ver" == 0.3.0-rc* ]]; then
+              # 0.3.0-rc.3 起宿主 peer 要求 Cordis ~4.2.1 与 Schemastery ~3.20.1
+              cordis="4.2.1"
+              schema="3.20.1"
+              extra_auth_pkgs=(
+                "@deepseek-ai/cordis-plugin-include@1.2.1"
+                "@deepseek-ai/cordis-plugin-loader@1.2.1"
+                "@deepseek-ai/cordis-plugin-group@1.2.1"
                 "@deepseek-ai/dsh-host-authentication-token@${ver}"
                 "@deepseek-ai/dsh-session-store@${ver}"
                 "@deepseek-ai/dsh-session-data@${ver}"
@@ -137,6 +149,7 @@ jobs:
             "@deepseek-ai/dsh-client-connection@${ver}"
             "${extra_auth_pkgs[@]}"
             "@deepseek-ai/dsh-session-log-export@${ver}"
+            "@deepseek-ai/dsh-user-questions@${ver}"
           )
           npm install "${args[@]}" "${pkgs[@]}"
 
@@ -157,7 +170,7 @@ jobs:
               "@deepseek-ai/cordis-plugin-group@1.2.0-alpha.3"
             )
           elif [[ "$ver" == 0.3.* ]]; then
-            if [[ "$ver" == 0.3.0-rc* ]]; then
+            if [[ "$ver" == 0.3.0-rc.1 || "$ver" == 0.3.0-rc.2 ]]; then
               # 0.3.0-rc.1 起官方把 Cordis 与 Schemastery 转为稳定版
               cordis="4.2.0"
               schema="3.20.0"
@@ -165,6 +178,18 @@ jobs:
                 "@deepseek-ai/cordis-plugin-include@1.2.0"
                 "@deepseek-ai/cordis-plugin-loader@1.2.0"
                 "@deepseek-ai/cordis-plugin-group@1.2.0"
+                "@deepseek-ai/dsh-host-authentication-token@${ver}"
+                "@deepseek-ai/dsh-session-store@${ver}"
+                "@deepseek-ai/dsh-session-data@${ver}"
+              )
+            elif [[ "$ver" == 0.3.0-rc* ]]; then
+              # 0.3.0-rc.3 起宿主 peer 要求 Cordis ~4.2.1 与 Schemastery ~3.20.1
+              cordis="4.2.1"
+              schema="3.20.1"
+              extra_file_pkgs=(
+                "@deepseek-ai/cordis-plugin-include@1.2.1"
+                "@deepseek-ai/cordis-plugin-loader@1.2.1"
+                "@deepseek-ai/cordis-plugin-group@1.2.1"
                 "@deepseek-ai/dsh-host-authentication-token@${ver}"
                 "@deepseek-ai/dsh-session-store@${ver}"
                 "@deepseek-ai/dsh-session-data@${ver}"

@@ -388,6 +388,7 @@ export declare const commandEnglish: {
     readonly "\u53C2\u6570\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u3002\u4ECD\u8BF7\u5728\u6B64\u6279\u51C6\u6216\u62D2\u7EDD\uFF0C\u4E0D\u8981\u5230\u7F51\u9875\u5904\u7406\u3002": "The arguments are temporarily unavailable. Still approve or deny here; do not use the web.";
     readonly "\u8BE5\u5BA1\u6279\u5DF2\u53D6\u6D88\uFF0C\u65E0\u9700\u56DE\u590D\u3002": "This approval was canceled. No reply is needed.";
     readonly "\u8BE5\u95EE\u9898\u5DF2\u53D6\u6D88\uFF0C\u65E0\u9700\u56DE\u590D\u3002": "This question was canceled. No reply is needed.";
+    readonly "\u8BE5\u95EE\u9898\u5DF2\u8D85\u65F6\uFF0C\u65E0\u9700\u56DE\u590D\u3002": "This question timed out. No reply is needed.";
     readonly "\u52A9\u624B\u6CA1\u6709\u751F\u6210\u56DE\u590D\uFF0C\u8BF7\u67E5\u770B\u672C\u673A\u65E5\u5FD7\u3002": "The assistant did not produce a reply. Check the local logs.";
     readonly "\u76F8\u518C\u56FE\u7247\u8FC7\u591A\uFF0C\u8BF7\u5206\u6279\u53D1\u9001\u3002": "This album has too many images. Send them in smaller batches.";
     readonly "\u56FE\u7247\u63A5\u6536\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u56FE\u7247\u683C\u5F0F\u548C\u5927\u5C0F\u540E\u91CD\u65B0\u53D1\u9001\u5B8C\u6574\u6D88\u606F\u3002": "The image could not be received. Check its format and size, then send the full message again.";

@@ -131,6 +131,8 @@ interface UserQuestionRequestLike {
   agent?: AgentLike
   questions?: unknown[]
   signal?: AbortSignal
+  timeout?: { readonly id?: string }
+  timeoutMs?: number
 }
 
 interface LegacyUserQuestionService {
@@ -143,6 +145,10 @@ interface InteractionDeliveryResult {
   retrySafe?: boolean
   /** 失败时若平台要求等待，整条重试只会再次撞冷却。 */
   retryAfterMs?: number
+}
+
+function isAskTimedOutReason(reason: unknown): boolean {
+  return typeof reason === 'object' && reason !== null && (reason as { code?: unknown }).code === 'ASK_TIMED_OUT'
 }
 
 const USER_QUESTION_WRAPPER = Symbol('dsh-im-connect.user-question-wrapper')
@@ -1085,13 +1091,22 @@ export class ImEngine {
           this.questions.cancel(sessionId, new Error('交互问题未能发送到原聊天'))
           throw new Error('交互问题未能发送到原聊天')
         }
+        this.holdQuestionTimeout(req)
+        if (req.signal?.aborted) {
+          throw req.signal.reason ?? new DOMException('Aborted', 'AbortError')
+        }
         this.questions.activate(sessionId)
         return await wait
       } catch (error) {
         if (req.signal?.aborted) {
           await this.questionDeliveries.get(sessionId)?.catch(() => undefined)
           if (this.questionPromptDelivered.has(sessionId)) {
-            await this.announceInteractionCancelled(channel, binding.chatId, '问题')
+            await this.announceInteractionCancelled(
+              channel,
+              binding.chatId,
+              '问题',
+              isAskTimedOutReason(req.signal.reason),
+            )
           }
         }
         throw error
@@ -1146,10 +1161,15 @@ export class ImEngine {
 
     const originalAsk = service.ask
     const originalDescriptor = currentDescriptor
-    const wrappedAsk: LegacyUserQuestionService['ask'] = (request) => this.onUserQuestions(
-      request,
-      () => originalAsk.call(service, request),
-    )
+    const wrappedAsk: LegacyUserQuestionService['ask'] = (request) => {
+      // 带 timeoutMs 的请求需先由宿主 UserQuestionService 建立 QuestionDeadline 并挂载 timeout 句柄，
+      // 再通过 user-questions/request 瀑布流进入 onUserQuestions，投递完成后适时调用 holdTimeout。
+      if (request?.timeoutMs !== undefined) return originalAsk.call(service, request)
+      return this.onUserQuestions(
+        request,
+        () => originalAsk.call(service, request),
+      )
+    }
     Object.defineProperty(wrappedAsk, USER_QUESTION_WRAPPER, { value: this })
     try {
       service.ask = wrappedAsk
@@ -1924,12 +1944,42 @@ export class ImEngine {
     return tracked
   }
 
+  private holdQuestionTimeout(req: UserQuestionRequestLike): void {
+    const timeoutId = req.timeout?.id
+    if (!timeoutId || !req.agent) return
+    try {
+      const service = (this.ctx as unknown as { get?: (name: string, strict?: boolean) => unknown }).get?.('userQuestions', false) as {
+        holdTimeout?: (agent: unknown, id: string) => unknown
+      } | undefined
+      if (typeof service?.holdTimeout !== 'function') return
+      const held = service.holdTimeout(req.agent, timeoutId)
+      if (held === false) {
+        this.log(`[user-questions] holdTimeout 返回 false，宿主未挂起超时 (${timeoutId})`)
+      }
+    } catch (error) {
+      // 宿主超时可能已失效或尚未就绪，记录诊断日志后交由 req.signal 自然收口
+      this.log(`[user-questions] holdTimeout 调用失败 (${timeoutId}): ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+
   private async announceApprovalTimedOut(channel: ChannelAdapter, chatId: string): Promise<void> {
     await this.deliver(channel, chatId, notice(this.ctx, '审批已超时，这次未执行。还要的话请重新说明。'))
   }
 
-  private async announceInteractionCancelled(channel: ChannelAdapter, chatId: string, kind: '审批' | '问题'): Promise<void> {
-    await this.deliver(channel, chatId, notice(this.ctx, kind === '审批' ? '该审批已取消，无需回复。' : '该问题已取消，无需回复。'))
+  private async announceInteractionCancelled(
+    channel: ChannelAdapter,
+    chatId: string,
+    kind: '审批' | '问题',
+    timedOut = false,
+  ): Promise<void> {
+    await this.deliver(channel, chatId, notice(
+      this.ctx,
+      kind === '审批'
+        ? '该审批已取消，无需回复。'
+        : timedOut
+        ? '该问题已超时，无需回复。'
+        : '该问题已取消，无需回复。',
+    ))
   }
 
   /** 同一条提示失败后再发一次。微信正文和问题撞车时，第一次会失败，排空后的重试仍可在聊天里回答。 */

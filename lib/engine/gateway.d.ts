@@ -210,6 +210,7 @@ export declare class ImEngine {
     private formatQuestion;
     private canDeliverGroupInteraction;
     private deliverQuestionInteraction;
+    private holdQuestionTimeout;
     private announceApprovalTimedOut;
     private announceInteractionCancelled;
     /** 同一条提示失败后再发一次。微信正文和问题撞车时，第一次会失败，排空后的重试仍可在聊天里回答。 */

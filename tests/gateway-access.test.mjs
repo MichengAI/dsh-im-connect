@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -1846,4 +1846,305 @@ test('审批参数做关键字段紧凑摘要、保留完整路径且超长截�
   assert.equal(cmdCards[0].text.includes('rm -rf /important/dir'), true)
   cmdBox.inbound({ chatId: 'user-1', userId: 'user-1', text: '', actionToken: cmdCards[0].buttons[0].token, messageId: 'ok-cmd-tail' })
   assert.equal(await cmdPending, 'allowed-once')
+})
+
+test('0.3.0-rc.3 带 timeout 的 user-questions 请求（如 CUA 应用授权）在投递后挂起宿主超时并正常回收答复', async t => {
+  const held = []
+  const service = {
+    async ask() { return assert.fail('IM 会话不应走原 ask') },
+    holdTimeout(agent, id) {
+      held.push({ agent, id })
+      return true
+    },
+  }
+  const f = makeEngine(t, undefined, undefined, { userQuestions: service })
+  t.after(() => f.engine.dispose())
+  f.engine.addAllowed('telegram', 'user-1')
+
+  const timeoutController = new AbortController()
+  const agent = { id: f.dmSessionId, session: { id: f.dmSessionId, events: [] } }
+  const pending = f.handlers['user-questions/request']({
+    agent,
+    signal: timeoutController.signal,
+    timeout: { id: 'timeout-cua-1' },
+    questions: [{
+      id: 'cua-app-access',
+      question: 'Allow computer use to control Calculator?',
+      detail: 'Calculator can be controlled during this session.',
+      options: [{ label: 'Allow for this session' }, { label: 'Deny' }],
+      intent: {
+        kind: 'approval',
+        approve: 'Allow for this session',
+        reject: 'Deny',
+      },
+    }],
+  }, async () => assert.fail('IM 会话不应交回网页端'))
+
+  await waitFor(() => f.engine.questions.isReady(f.dmSessionId))
+  assert.deepEqual(held, [{ agent, id: 'timeout-cua-1' }])
+  assert.equal(f.sent.some((item) => item.text.includes('Allow computer use to control Calculator?')), true)
+  await f.inbound({ chatId: 'user-1', userId: 'user-1', text: '1', kind: 'dm', messageId: 'cua-approve-1' })
+  assert.deepEqual(await pending, { answers: [{ id: 'cua-app-access', selected: ['Allow for this session'] }] })
+})
+
+test('0.3.0-rc.3 user-questions 宿主超时未挂起并以 ASK_TIMED_OUT 中止时保留错误码、记录诊断日志并提示已超时', async t => {
+  const logs = []
+  const f = makeEngine(t, undefined, undefined, {
+    userQuestions: {
+      async ask() { return { answers: [] } },
+      holdTimeout() { return false },
+    },
+  }, { log: (line) => logs.push(line) })
+  t.after(() => f.engine.dispose())
+  f.engine.addAllowed('telegram', 'user-1')
+
+  const timeoutController = new AbortController()
+  const pending = f.handlers['user-questions/request']({
+    agent: { id: f.dmSessionId, session: { id: f.dmSessionId, events: [] } },
+    signal: timeoutController.signal,
+    timeout: { id: 'timeout-cua-expired' },
+    questions: [{ id: 'cua-system-input', question: 'Allow system input?', options: [{ label: 'Allow' }, { label: 'Deny' }] }],
+  }, async () => assert.fail('IM 会话不应交回网页端'))
+  pending.catch(() => undefined)
+
+  await waitFor(() => f.engine.questions.isReady(f.dmSessionId))
+  assert.equal(logs.some((line) => line.includes('holdTimeout 返回 false') && line.includes('timeout-cua-expired')), true)
+  const timedOutError = Object.assign(new Error('user question timed out before the user answered'), { code: 'ASK_TIMED_OUT' })
+  timeoutController.abort(timedOutError)
+
+  await assert.rejects(pending, (error) => error === timedOutError && error.code === 'ASK_TIMED_OUT')
+  await waitFor(() => f.sent.some((item) => item.text.includes('该问题已超时，无需回复。')))
+  assert.equal(f.sent.some((item) => item.text.includes('该问题已取消，无需回复。')), false)
+  assert.equal(f.engine.questions.has(f.dmSessionId), false)
+})
+
+test('0.3.0-rc.3 holdTimeout 抛错时记录诊断日志且不中断问答回收', async t => {
+  const logs = []
+  const f = makeEngine(t, undefined, undefined, {
+    userQuestions: {
+      async ask() { return { answers: [] } },
+      holdTimeout() { throw new Error('CALLER_NOT_LIVE: agent detached') },
+    },
+  }, { log: (line) => logs.push(line) })
+  t.after(() => f.engine.dispose())
+  f.engine.addAllowed('telegram', 'user-1')
+
+  const pending = f.handlers['user-questions/request']({
+    agent: { id: f.dmSessionId, session: { id: f.dmSessionId, events: [] } },
+    timeout: { id: 'timeout-cua-throw' },
+    questions: [{ id: 'cua-throw', question: 'Proceed?', options: [{ label: 'Yes' }, { label: 'No' }] }],
+  }, async () => assert.fail('IM 会话不应交回网页端'))
+  pending.catch(() => undefined)
+
+  await waitFor(() => f.engine.questions.isReady(f.dmSessionId))
+  assert.equal(logs.some((line) => line.includes('CALLER_NOT_LIVE: agent detached')), true)
+  await f.inbound({ chatId: 'user-1', userId: 'user-1', text: '1', kind: 'dm', messageId: 'cua-throw-ok' })
+  assert.deepEqual(await pending, { answers: [{ id: 'cua-throw', selected: ['Yes'] }] })
+})
+
+async function createRealUserQuestionsFixture(t, sendImpl) {
+  const contractRoot = dirname(process.env.DSH_CHAT_CONTRACT_ROOT)
+  const uqEntry = join(contractRoot, 'dsh-user-questions', 'lib', 'index.js')
+  if (!existsSync(uqEntry)) {
+    throw new Error(`契约宿主目录缺少 @deepseek-ai/dsh-user-questions: ${uqEntry}`)
+  }
+  const uqRequire = createRequire(join(contractRoot, 'dsh-user-questions', 'package.json'))
+  const { Context, Service } = await import(pathToFileURL(uqRequire.resolve('@deepseek-ai/cordis')).href)
+  const { AgentRegistry } = await import(pathToFileURL(uqRequire.resolve('@deepseek-ai/dsh-agent')).href)
+  const { UserQuestionService, UserQuestionError } = await import(pathToFileURL(uqEntry).href)
+  if (typeof UserQuestionService?.prototype?.holdTimeout !== 'function') {
+    t.skip('当前宿主版本尚未引入 UserQuestionService.holdTimeout / timeoutMs 契约')
+    return undefined
+  }
+
+  const dir = mkdtempSync(join(tmpdir(), 'im-connect-uq-contract-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  class StubSessionProjections extends Service {
+    constructor(ctx) { super(ctx, 'sessionProjections') }
+    async register() { return () => {} }
+  }
+  const ctx = new Context()
+  ctx.plugin(StubSessionProjections)
+  ctx.plugin(AgentRegistry)
+  ctx.plugin(UserQuestionService)
+  await waitFor(() => Boolean(ctx.get('agents') && ctx.get('userQuestions')))
+
+  const store = new SessionMapStore(join(dir, 'sessions.json'))
+  const dmSessionId = 'im:telegram:dm:1700000000000:user-1'
+  store.upsert('telegram:dm:user-1', {
+    sessionId: dmSessionId,
+    channel: 'telegram',
+    kind: 'dm',
+    chatId: 'user-1',
+    title: '测试',
+    updatedAt: '2026-08-18T00:00:00.000Z',
+  })
+
+  const logs = []
+  const engine = new ImEngine(ctx, store, new SeenStore(join(dir, 'seen.json')), {
+    cwd: dir,
+    provider: 'p',
+    model: 'm',
+    agentPreset: 'standard',
+    mergeTimeoutSecs: 1,
+    permissionPreset: 'danger-full-access',
+  }, (line) => logs.push(line), undefined, undefined, undefined, undefined, undefined, [0])
+  t.after(() => engine.dispose())
+
+  const sent = []
+  let inbound
+  engine.register({
+    id: 'telegram',
+    label: 'Telegram',
+    maxMessageLength: 4000,
+    start() {},
+    stop() {},
+    async send(chatId, text) {
+      if (sendImpl) return sendImpl(chatId, text, sent)
+      sent.push({ chatId, text })
+    },
+    setMessageHandler(h) { inbound = h },
+    status() { return '轮询中' },
+  })
+  engine.addAllowed('telegram', 'user-1')
+  await waitFor(() => logs.some((line) => line.includes('已接管 userQuestions service')))
+
+  const agent = {
+    id: dmSessionId,
+    session: {
+      id: dmSessionId,
+      header: { origin: undefined },
+      events: [],
+    },
+  }
+  const detachAgent = ctx.get('agents').enter(agent)
+  t.after(() => detachAgent())
+
+  return {
+    ctx,
+    engine,
+    sent,
+    logs,
+    inbound,
+    agent,
+    dmSessionId,
+    userQuestions: ctx.get('userQuestions'),
+    UserQuestionError,
+  }
+}
+
+test('真实 UserQuestionService.ask({ timeoutMs }) 在投递完成后调用 holdTimeout 挂起超时并正常回收入站答复', { skip: !process.env.DSH_CHAT_CONTRACT_ROOT }, async t => {
+  let sendStarted = false
+  let releaseSend
+  const sendGate = new Promise((resolve) => { releaseSend = resolve })
+  const f = await createRealUserQuestionsFixture(t, async (chatId, text, sent) => {
+    if (text.includes('Allow computer use to control Calculator?')) {
+      sendStarted = true
+      await sendGate
+    }
+    sent.push({ chatId, text })
+  })
+  if (!f) return
+
+  const holdCalls = []
+  const originalHoldTimeout = f.userQuestions.holdTimeout.bind(f.userQuestions)
+  f.userQuestions.holdTimeout = (targetAgent, id) => {
+    const result = originalHoldTimeout(targetAgent, id)
+    holdCalls.push({ agent: targetAgent, id, result })
+    return result
+  }
+
+  let askSettled = false
+  const askPromise = f.userQuestions.ask({
+    agent: f.agent,
+    timeoutMs: 80,
+    questions: [{
+      id: 'cua-app-access',
+      question: 'Allow computer use to control Calculator?',
+      detail: 'Calculator can be controlled during this session.',
+      options: [{ label: 'Allow for this session' }, { label: 'Deny' }],
+      intent: {
+        kind: 'approval',
+        approve: 'Allow for this session',
+        reject: 'Deny',
+      },
+    }],
+  }).finally(() => { askSettled = true })
+  askPromise.catch(() => undefined)
+
+  await waitFor(() => sendStarted)
+  assert.equal(holdCalls.length, 0, '投递尚未完成时不得提前挂起宿主超时')
+
+  releaseSend()
+  await waitFor(() => f.engine.questions.isReady(f.dmSessionId))
+  assert.equal(holdCalls.length, 1, '投递完成后必须调用真实 UserQuestionService.holdTimeout')
+  assert.equal(holdCalls[0].agent, f.agent)
+  assert.equal(typeof holdCalls[0].id, 'string')
+  assert.equal(holdCalls[0].result, true)
+
+  await sleep(160)
+  assert.equal(askSettled, false, 'holdTimeout 生效后超过 timeoutMs 仍应继续等待 IM 回复')
+  assert.equal(f.engine.questions.has(f.dmSessionId), true)
+
+  await f.inbound({ chatId: 'user-1', userId: 'user-1', text: '1', kind: 'dm', messageId: 'real-uq-approve' })
+  assert.deepEqual(await askPromise, {
+    answers: [{ id: 'cua-app-access', selected: ['Allow for this session'] }],
+  })
+})
+
+test('真实 UserQuestionService.ask({ timeoutMs }) 投递延迟越过 deadline 时触发 ASK_TIMED_OUT 并提示已超时', { skip: !process.env.DSH_CHAT_CONTRACT_ROOT }, async t => {
+  let sendStarted = false
+  let releaseSend
+  const sendGate = new Promise((resolve) => { releaseSend = resolve })
+  const f = await createRealUserQuestionsFixture(t, async (chatId, text, sent) => {
+    if (text.includes('Allow system input?')) {
+      sendStarted = true
+      await sendGate
+    }
+    sent.push({ chatId, text })
+  })
+  if (!f) return
+
+  const holdCalls = []
+  const originalHoldTimeout = f.userQuestions.holdTimeout.bind(f.userQuestions)
+  f.userQuestions.holdTimeout = (targetAgent, id) => {
+    const result = originalHoldTimeout(targetAgent, id)
+    holdCalls.push({ agent: targetAgent, id, result })
+    return result
+  }
+
+  const askPromise = Promise.race([
+    f.userQuestions.ask({
+      agent: f.agent,
+      timeoutMs: 60,
+      questions: [{
+        id: 'cua-system-input',
+        question: 'Allow system input?',
+        detail: 'System keyboard and mouse access.',
+        options: [{ label: 'Allow' }, { label: 'Deny' }],
+        intent: {
+          kind: 'approval',
+          approve: 'Allow',
+          reject: 'Deny',
+        },
+      }],
+    }),
+    sleep(1500).then(() => {
+      throw new Error('ask() 未在 QuestionDeadline 到期后触发 ASK_TIMED_OUT')
+    }),
+  ])
+  t.after(() => releaseSend())
+
+  await waitFor(() => sendStarted)
+  await assert.rejects(
+    askPromise,
+    (error) => error instanceof f.UserQuestionError && error.code === 'ASK_TIMED_OUT',
+  )
+  assert.equal(holdCalls.length, 0)
+
+  // 延迟送达完成后，因已处于信号中止态，应向 IM 提示已超时而非已取消
+  releaseSend()
+  await waitFor(() => f.sent.some((item) => item.text.includes('该问题已超时，无需回复。')))
+  assert.equal(f.sent.some((item) => item.text.includes('该问题已取消，无需回复。')), false)
+  assert.equal(f.engine.questions.has(f.dmSessionId), false)
 })
