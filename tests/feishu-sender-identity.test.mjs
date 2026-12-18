@@ -1051,3 +1051,67 @@ test('ImEngine：无消息正文标题时群聊标题保持 chatId，私聊标�
   assert.equal(store.get('feishu:dm:ou_bob')?.title, 'Bob')
 })
 
+test('ImEngine：groupContextInstructionForSession 区分飞书/Lark 群大厅与话题串并提示 present 交付（中英文）', async t => {
+  const { engine, store, ctx } = makeEngine(t, { locale: 'en' })
+  store.upsert('feishu_abc123:group:oc_lobby', {
+    sessionId: 'im:feishu:group:10:oc_lobby',
+    channel: 'feishu_abc123',
+    kind: 'group',
+    chatId: 'oc_lobby',
+    title: 'Feishu Lobby',
+    updatedAt: '2026-12-18T00:00:00.000Z',
+  })
+  store.upsert('feishu_abc123:group:oc_lobby:om_root_1', {
+    sessionId: 'im:feishu:group:11:oc_lobby:om_root_1',
+    channel: 'feishu_abc123',
+    kind: 'group',
+    chatId: 'oc_lobby:om_root_1',
+    title: 'Feishu Thread',
+    updatedAt: '2026-12-18T00:00:00.000Z',
+  })
+  store.upsert('lark:group:oc_lark:om_root_2', {
+    sessionId: 'im:lark:group:12:oc_lark:om_root_2',
+    channel: 'lark',
+    kind: 'group',
+    chatId: 'oc_lark:om_root_2',
+    title: 'Lark Thread',
+    updatedAt: '2026-12-18T00:00:00.000Z',
+  })
+  store.upsert('feishu_abc123:group:oc_lobby:omt_topic_1', {
+    sessionId: 'im:feishu:group:13:oc_lobby:omt_topic_1',
+    channel: 'feishu_abc123',
+    kind: 'group',
+    chatId: 'oc_lobby:omt_topic_1',
+    title: 'Feishu Non-Message Thread Fallback',
+    updatedAt: '2026-12-18T00:00:00.000Z',
+  })
+
+  // 1. 中文：普通群大厅提示走 present、禁止替代插件向当前会话调外部 CLI/API，但不声明进入话题串
+  const zhLobby = engine.groupContextInstructionForSession('im:feishu:group:10:oc_lobby')
+  assert.match(zhLobby, /present/)
+  assert.match(zhLobby, /替代插件向当前会话发送消息或文件/)
+  assert.match(zhLobby, /绕过插件的交付校验，造成重复投递或无法进入当前话题/)
+  assert.doesNotMatch(zhLobby, /本次回复会进入飞书\/Lark 群回复串/)
+
+  // 1b. 非消息 ID（omt_）标识与出站策略一致回退大厅，不注入话题串提示
+  assert.equal(engine.groupContextInstructionForSession('im:feishu:group:13:oc_lobby:omt_topic_1'), zhLobby)
+
+  // 2. 中文：话题串会话（feishu 与 lark）额外明确告知本次回复会进入群回复串（话题）
+  const zhFeishuThread = engine.groupContextInstructionForSession('im:feishu:group:11:oc_lobby:om_root_1')
+  const zhLarkThread = engine.groupContextInstructionForSession('im:lark:group:12:oc_lark:om_root_2')
+  assert.equal(zhFeishuThread, zhLarkThread)
+  assert.notEqual(zhFeishuThread, zhLobby)
+  assert.match(zhFeishuThread, /本次回复会进入飞书\/Lark 群回复串（话题）/)
+  assert.match(zhFeishuThread, /present/)
+
+  // 3. 英文：普通群大厅与话题串分别匹配英文约束
+  const enLobby = withReplyLocale(ctx, () => engine.groupContextInstructionForSession('im:feishu:group:10:oc_lobby'))
+  const enThread = withReplyLocale(ctx, () => engine.groupContextInstructionForSession('im:feishu:group:11:oc_lobby:om_root_1'))
+  assert.match(enLobby, /present/)
+  assert.match(enLobby, /instead of the plugin for the current conversation/)
+  assert.match(enLobby, /bypass the plugin's delivery checks, cause duplicate messages, or miss the active thread/)
+  assert.doesNotMatch(enLobby, /Replies in this turn go into a Feishu\/Lark group thread/)
+  assert.notEqual(enThread, enLobby)
+  assert.match(enThread, /Replies in this turn go into a Feishu\/Lark group thread/)
+  assert.match(enThread, /present/)
+})

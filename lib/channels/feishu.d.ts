@@ -51,6 +51,8 @@ export declare function parseFeishuChatId(chatId: string): {
     chatId: string;
     threadId?: string;
 };
+/** 飞书出站是否走回复串（reply_in_thread）；仅合法消息 ID 话题（排除 omt_ 占位标识）走话题回复。 */
+export declare function isFeishuThreadChatId(chatId: string): boolean;
 /**
  * 递归从飞书卡片 JSON 中提取可读文本。
  * 支持 Schema 2.0（body.elements / body.property.elements 递归结构）、

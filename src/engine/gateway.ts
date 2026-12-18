@@ -30,6 +30,7 @@ import { decideAccess } from './access.js'
 import { splitText } from './split.js'
 import { describeToolCall, formatThinkingChars, formatToolDuration } from './status-line.js'
 import { channelSupportsSegmentReply } from '../channels/meta.js'
+import { isFeishuThreadChatId } from '../channels/feishu.js'
 import {
   DEFAULT_SEGMENT_DELAY_MAX_SECS,
   DEFAULT_SEGMENT_DELAY_MIN_SECS,
@@ -1861,14 +1862,14 @@ export class ImEngine {
   }
 
   /**
-   * 飞书/Lark 群聊发送者元信息系统提示：只对已绑定飞书或 Lark 群聊的会话注入。
+   * 飞书/Lark 群聊发送者元信息与话题交付系统提示：只对已绑定飞书或 Lark 群聊的会话注入。
    */
   groupContextInstructionForSession(sessionId: string): string {
     const binding = this.router.bindingForSession(sessionId)
     if (!binding || binding.kind !== 'group') return ''
     const platform = binding.channelId.split('_', 1)[0]
     if (platform !== 'feishu' && platform !== 'lark') return ''
-    return feishuGroupSenderInstruction()
+    return feishuGroupSenderInstruction({ inThread: isFeishuThreadChatId(binding.chatId) })
   }
 
   /**

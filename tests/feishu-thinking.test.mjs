@@ -1191,3 +1191,49 @@ test('Feishu sendThinking: 显式中间预算（如 10,000）精准截断生效�
   await channel.stop()
 })
 
+test('Feishu sendThinking: 非消息 ID 话题标识 (omt_) 与出站策略一致回退原生 CoT', async () => {
+  const requests = []
+  const created = []
+  const replied = []
+  const mockSdk = {
+    defaultHttpInstance: { request: async () => {} },
+    Client: class {
+      constructor() {
+        this.im = {
+          message: {
+            create: async opts => { created.push(opts); return { code: 0, data: { message_id: 'om_card_1' } } },
+            reply: async opts => { replied.push(opts); return { code: 0, data: { message_id: 'om_card_2' } } },
+            patch: async () => ({ code: 0 }),
+          },
+          messageReaction: { create: async () => ({ code: 0, data: {} }), delete: async () => ({ code: 0 }) },
+          file: { create: async () => ({ file_key: 'fk_1' }) },
+          image: { create: async () => ({ image_key: 'ik_1' }) },
+        }
+      }
+      async request(opts) {
+        requests.push(opts)
+        if (opts.url.includes('/open-apis/bot/v3/info')) return { bot: { open_id: 'ou_bot_1' } }
+        if (opts.url.includes('/open-apis/im/v1/message_cot')) {
+          if (opts.method === 'POST') return { code: 0, data: { cot_id: 'cot_omt', message_id: 'om_cot_omt' } }
+          if (opts.method === 'PUT') return { code: 0, data: {} }
+        }
+        return { code: 0, data: {} }
+      }
+    },
+    WSClient: class { async start() {} close() {} },
+    EventDispatcher: class { register() { return this } },
+  }
+
+  const channel = createFeishuChannel('feishu', { appId: 'cli_test', appSecret: 'sec_test' }, () => {}, async () => mockSdk)
+  await channel.start()
+
+  await channel.sendThinking('oc_lobby:omt_topic_1', '大厅回退思考', { final: true })
+  assert.equal(requests.filter(r => r.method === 'POST' && r.url.includes('/open-apis/im/v1/message_cot') && !r.url.includes('complete')).length, 1)
+  assert.equal(created.length, 0)
+
+  await channel.sendThinking('oc_lobby:om_root_1', '话题卡片思考', { final: true })
+  assert.equal(replied.length, 1)
+  assert.equal(replied[0].path?.message_id, 'om_root_1')
+
+  await channel.stop()
+})

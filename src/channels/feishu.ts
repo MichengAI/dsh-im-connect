@@ -220,6 +220,12 @@ export function parseFeishuChatId(chatId: string): { chatId: string; threadId?: 
   }
 }
 
+/** 飞书出站是否走回复串（reply_in_thread）；仅合法消息 ID 话题（排除 omt_ 占位标识）走话题回复。 */
+export function isFeishuThreadChatId(chatId: string): boolean {
+  const { threadId } = parseFeishuChatId(chatId)
+  return Boolean(threadId) && !threadId!.startsWith('omt_')
+}
+
 /**
  * 递归从飞书卡片 JSON 中提取可读文本。
  * 支持 Schema 2.0（body.elements / body.property.elements 递归结构）、
@@ -555,7 +561,7 @@ async function postFeishuMessage(
 ): Promise<{ code?: number | string; data?: { message_id?: string } } | undefined> {
   const { chatId: targetChatId, threadId } = parseFeishuChatId(chatId)
   if (threadId && typeof sender.im.message.reply === 'function') {
-    if (!threadId.startsWith('omt_')) {
+    if (isFeishuThreadChatId(chatId)) {
       try {
         const replyResult = await sender.im.message.reply({
           path: { message_id: threadId },
@@ -613,9 +619,8 @@ export function createFeishuChannel(id: 'feishu' | 'lark', config: FeishuConfig,
       if (!text.trim()) return
       const scope = new AbortController()
       const signal = options?.signal ? AbortSignal.any([scope.signal, options.signal, lifecycle.signal]) : AbortSignal.any([scope.signal, lifecycle.signal])
-      const { threadId } = parseFeishuChatId(chatId)
-      // 话题回复串（thread）内直接走折叠卡片，避免污染群大厅；大厅与私聊优先尝试原生 CoT
-      const initialMode: 'cot' | 'card' = threadId ? 'card' : 'cot'
+      // 话题回复串（thread）内直接走折叠卡片，避免污染群大厅；大厅、私聊与非消息 ID 占位标识优先尝试原生 CoT
+      const initialMode: 'cot' | 'card' = isFeishuThreadChatId(chatId) ? 'card' : 'cot'
       state = {
         key,
         chatId,

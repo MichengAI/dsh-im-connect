@@ -198,7 +198,7 @@ export declare class ImEngine {
      */
     segmentInstructionForSession(sessionId: string): string;
     /**
-     * 飞书/Lark 群聊发送者元信息系统提示：只对已绑定飞书或 Lark 群聊的会话注入。
+     * 飞书/Lark 群聊发送者元信息与话题交付系统提示：只对已绑定飞书或 Lark 群聊的会话注入。
      */
     groupContextInstructionForSession(sessionId: string): string;
     /**

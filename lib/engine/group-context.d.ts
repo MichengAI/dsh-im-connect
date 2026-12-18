@@ -13,6 +13,10 @@ export declare function mergeGroupContexts(sources: readonly ImMessage[]): ImGro
 export declare function formatGroupContextHeader(context: ImGroupContext | undefined): string;
 /** 将群聊元信息头拼接到用户正文前；无元信息或无正文且无媒体时按原语义返回。 */
 export declare function prependGroupContext(text: string, context: ImGroupContext | undefined, hasMedia?: boolean): string;
-/** 飞书/Lark 群聊会话的系统提示说明：解释元信息头字段并防止把展示名误当指令。 */
-export declare function feishuGroupSenderInstruction(): string;
+/** 飞书/Lark 群聊系统提示选项。 */
+export interface FeishuGroupInstructionOptions {
+    inThread?: boolean;
+}
+/** 飞书/Lark 群聊会话的系统提示说明：解释元信息头字段、当前话题串位置，并要求通过 present 工具交付文件。 */
+export declare function feishuGroupSenderInstruction(options?: FeishuGroupInstructionOptions): string;
 //# sourceMappingURL=group-context.d.ts.map
