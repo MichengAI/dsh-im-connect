@@ -170,6 +170,36 @@ export function splitByTableLimit(text: string, maxTables = FEISHU_CARD_MAX_TABL
 }
 
 /**
+ * 飞书 / Lark 卡片 Markdown 分端字号配置：
+ * 桌面端维持默认 normal（14px），移动端提升为 large（17px）以接近聊天气泡正文，
+ * 旧版客户端不支持分端样式时通过 default 回退 normal。
+ */
+export const FEISHU_CARD_TEXT_SIZE_KEY = 'cus-0'
+
+function feishuCardConfig() {
+  return {
+    wide_screen_mode: true,
+    style: {
+      text_size: {
+        [FEISHU_CARD_TEXT_SIZE_KEY]: {
+          default: 'normal',
+          pc: 'normal',
+          mobile: 'large',
+        },
+      },
+    },
+  }
+}
+
+function feishuMarkdownElement(content: string) {
+  return {
+    tag: 'markdown' as const,
+    content,
+    text_size: FEISHU_CARD_TEXT_SIZE_KEY,
+  }
+}
+
+/**
  * 编码飞书会话键：
  * 如果在群聊话题（Thread）内，组合为 chatId:rootId；大厅消息保持原生 chatId。
  */
@@ -768,7 +798,7 @@ export function createFeishuChannel(id: 'feishu' | 'lark', config: FeishuConfig,
               }
               const cardContent = JSON.stringify({
                 schema: '2.0',
-                config: { wide_screen_mode: true },
+                config: feishuCardConfig(),
                 body: {
                   elements: [
                     {
@@ -779,7 +809,7 @@ export function createFeishuChannel(id: 'feishu' | 'lark', config: FeishuConfig,
                       border: { color: 'grey' },
                       expanded: false,
                       elements: [
-                        { tag: 'markdown', content: cardMarkdown },
+                        feishuMarkdownElement(cardMarkdown),
                       ],
                     },
                   ],
@@ -999,7 +1029,7 @@ export function createFeishuChannel(id: 'feishu' | 'lark', config: FeishuConfig,
             sender,
             chatId,
             'interactive',
-            JSON.stringify({ schema: '2.0', config: { wide_screen_mode: true }, body: { elements: [{ tag: 'markdown', content: part }] } }),
+            JSON.stringify({ schema: '2.0', config: feishuCardConfig(), body: { elements: [feishuMarkdownElement(part)] } }),
             line => log(`[${id}] ${line}`),
           ).catch((error: unknown) => {
             const response = (error as { response?: { status?: number } } | undefined)?.response
@@ -1035,8 +1065,8 @@ export function createFeishuChannel(id: 'feishu' | 'lark', config: FeishuConfig,
     },
     async sendChoices(message, text, buttons) {
       if (!client) throw new Error('channel-unavailable')
-      const result = await postFeishuMessage(client, message.chatId, 'interactive', JSON.stringify({ config: { wide_screen_mode: true }, elements: [
-        { tag: 'markdown', content: text },
+      const result = await postFeishuMessage(client, message.chatId, 'interactive', JSON.stringify({ config: feishuCardConfig(), elements: [
+        feishuMarkdownElement(text),
         ...buttons.map(button => ({ tag: 'action', actions: [{ tag: 'button', text: { tag: 'plain_text', content: button.label.slice(0, 60) },
         type: 'default', value: { token: button.token, group: message.kind === 'group', ...(parseFeishuChatId(message.chatId).threadId ? { chatId: message.chatId } : {}) } }] })),
       ] }), line => log(`[${id}] ${line}`)).catch(error => { throw choiceSendError(error) }) as { code?: number; data?: { message_id?: string } } | undefined
@@ -1045,8 +1075,8 @@ export function createFeishuChannel(id: 'feishu' | 'lark', config: FeishuConfig,
       const sender = client
       if (!messageId) return
       return { close: async (status: string) => {
-        const updated = await sender.im.message.patch({ path: { message_id: messageId }, data: { content: JSON.stringify({ config: { wide_screen_mode: true }, elements: [
-          { tag: 'markdown', content: text }, { tag: 'div', text: { tag: 'plain_text', content: status } },
+        const updated = await sender.im.message.patch({ path: { message_id: messageId }, data: { content: JSON.stringify({ config: feishuCardConfig(), elements: [
+          feishuMarkdownElement(text), { tag: 'div', text: { tag: 'plain_text', content: status } },
         ] }) } }) as { code?: number } | undefined
         if (isRejectedCode(updated?.code)) throw new Error('card-update-failed')
       } }

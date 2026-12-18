@@ -33,6 +33,12 @@ export declare function clipThinkingText(text: string, maxChars: number, maxByte
 /** 按表格数量拆正文，保证每张卡不超上限，且不会把表格切一半。 */
 export declare function splitByTableLimit(text: string, maxTables?: number): string[];
 /**
+ * 飞书 / Lark 卡片 Markdown 分端字号配置：
+ * 桌面端维持默认 normal（14px），移动端提升为 large（17px）以接近聊天气泡正文，
+ * 旧版客户端不支持分端样式时通过 default 回退 normal。
+ */
+export declare const FEISHU_CARD_TEXT_SIZE_KEY = "cus-0";
+/**
  * 编码飞书会话键：
  * 如果在群聊话题（Thread）内，组合为 chatId:rootId；大厅消息保持原生 chatId。
  */
