@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.67] - 2026-12-18
+
+### Feishu / Lark Experience Improvements
+
+- **Adaptive mobile font size for interactive cards (#113)**: Markdown body text inside Feishu and Lark reply cards, collapsible thinking cards, and interactive choice cards now renders at a larger font size on mobile devices for easier reading, while desktop clients and older app versions keep the default normal size without requiring extra settings.
+- **File delivery guidance in group chats and threads (#112)**: In Feishu and Lark group chats—including thread sessions—the plugin now reminds the assistant to deliver files via `present` instead of bypassing the plugin with external Feishu/Lark CLIs or OpenAPIs for the active conversation, keeping replies and files inside the active chat or thread; updated the File Delivery section in the READMEs accordingly.
+
 ## [1.0.66] - 2026-12-17
 
 - **Verified compatibility with DeepSeek Harness `0.3.0-rc.4`**:
