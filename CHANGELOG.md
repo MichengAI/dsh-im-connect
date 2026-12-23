@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.68] - 2026-12-23
+
+### DingTalk Connection Stability
+
+- **Automatic keep-alive and reconnection after idle periods (#114)**: DingTalk bot connections now keep themselves alive and automatically reconnect by default without requiring extra configuration or manual restarts. When a quiet connection drops silently or is closed by DingTalk, the bot detects the drop and reconnects on its own so incoming messages continue to arrive.
+- **Live connection status and recovery logs**: DingTalk account status now reflects whether the bot is genuinely connected, reconnecting, or disconnected instead of remaining stuck on "Stream connected". Background disconnects and automatic recoveries are also recorded in logs for easier troubleshooting.
+- **Prompt message acknowledgement and duplicate filtering**: Incoming DingTalk robot messages are now acknowledged promptly and duplicate redeliveries are filtered out, preventing repeated replies during network hiccups.
+
 ## [1.0.67] - 2026-12-18
 
 ### Feishu / Lark Experience Improvements
