@@ -137,18 +137,35 @@ export function createDingtalkChannel(config: DingtalkConfig, log: (line: string
   const additionalImageHosts = validateAdditionalImageHosts(config.additionalImageHosts)
 
   let handler: ((msg: ImMessage) => void | Promise<void>) | undefined
-  let client: { connect(): Promise<void>; disconnect(): void; socketCallBackResponse?(id: string, data: unknown): void; registerCallbackListener(topic: string, cb: (res: { data: string; headers?: { messageId?: string } }) => unknown): void } | undefined
+  let client: { connected?: boolean; reconnecting?: boolean; connect(): Promise<void>; disconnect(): void; socketCallBackResponse?(id: string, data: unknown): void; registerCallbackListener(topic: string, cb: (res: { data: string; headers?: { messageId?: string } }) => unknown): void } | undefined
   let statusText = '未连接'
+  let lastLoggedStatus = statusText
+  let statusTimer: ReturnType<typeof setInterval> | undefined
   let generation = 0
   let lifecycle = new AbortController()
   const tokens = new DingtalkTokenCache(signal => postDingtalk('oauth2/accessToken', { appKey: clientId, appSecret: clientSecret }, signal))
   // 短超时的状态请求不能取消文件或普通消息共用的鉴权请求。
   const reactionTokens = new DingtalkTokenCache(signal => postDingtalk('oauth2/accessToken', { appKey: clientId, appSecret: clientSecret }, signal))
   const receiving = new Map<string, Promise<void>>()
+  const seenRobotMessages = new Map<string, true>()
   const webhooks = new Map<string, string>()
   const targets = new Map<string, CardTarget>()
   const choiceTargets = new Map<string, { message: ImMessage; tokens: Set<string>; expires: number }>()
   const cards = new DingtalkCardClient(clientId, clientSecret, log)
+  const stopStatusTimer = () => {
+    if (statusTimer !== undefined) { clearInterval(statusTimer); statusTimer = undefined }
+  }
+  const observeLiveStatus = () => {
+    if (!client || (statusText !== 'Stream 已连接' && statusText !== '重连中' && statusText !== '已断开')) return statusText
+    const next = client.connected === true ? 'Stream 已连接' : client.reconnecting === true ? '重连中' : '已断开'
+    if (next !== lastLoggedStatus) {
+      const prev = lastLoggedStatus
+      lastLoggedStatus = next
+      statusText = client.connected === true ? 'Stream 已连接' : client.reconnecting === true ? '重连中' : '已断开'
+      log(`[dingtalk] 连接状态变更：${prev} -> ${next}`)
+    }
+    return statusText
+  }
   const remember = <T>(map: Map<string, T>, key: string, value: T) => {
     map.delete(key)
     map.set(key, value)
@@ -165,12 +182,16 @@ export function createDingtalkChannel(config: DingtalkConfig, log: (line: string
     choiceLimits: { maxButtons: 6, maxTextLength: 3000 },
     async start() {
       const startedGeneration = ++generation
+      stopStatusTimer()
+      statusText = '连接中'
+      lastLoggedStatus = '连接中'
       lifecycle.abort()
       lifecycle = new AbortController()
       const signal = lifecycle.signal
       tokens.clear()
       reactionTokens.clear()
       receiving.clear()
+      seenRobotMessages.clear()
       webhooks.clear()
       targets.clear()
       client?.disconnect()
@@ -182,7 +203,8 @@ export function createDingtalkChannel(config: DingtalkConfig, log: (line: string
           TOPIC_CARD: string
         }
         if (generation !== startedGeneration) return
-        const startedClient = new sdk.DWClient({ clientId, clientSecret, autoReconnect: true })
+        // 依赖 dingtalk-stream >=2.1.7-beta.1 修复旧心跳定时器泄漏与重连风暴后再开启默认保活。
+        const startedClient = new sdk.DWClient({ clientId, clientSecret, autoReconnect: true, keepAlive: true })
         client = startedClient
         client.registerCallbackListener(sdk.TOPIC_CARD, (res) => {
           if (res.headers?.messageId) startedClient.socketCallBackResponse?.(res.headers.messageId, {})
@@ -223,8 +245,17 @@ export function createDingtalkChannel(config: DingtalkConfig, log: (line: string
           void work.finally(() => { if (receiving.get(message.chatId) === work) receiving.delete(message.chatId) })
         })
         client.registerCallbackListener(sdk.TOPIC_ROBOT, (res) => {
+          if (generation !== startedGeneration) return
           let payload: DingtalkRobotPayload
           try { payload = JSON.parse(res.data) as typeof payload } catch { return }
+          const callbackId = res.headers?.messageId
+          if (callbackId) {
+            // 与卡片回调保持一致：解析后立即 ACK，避免服务端 60s 后重投重复执行。
+            startedClient.socketCallBackResponse?.(callbackId, {})
+            const duplicate = seenRobotMessages.has(callbackId)
+            remember(seenRobotMessages, callbackId, true)
+            if (duplicate) return { status: 'SUCCESS' }
+          }
           const parsed = parseDingtalkRobotEvent(payload)
           const images = payload.msgtype === 'picture' ? [payload.content?.downloadCode ?? '']
             : payload.msgtype === 'richText' && Array.isArray(payload.content?.richText)
@@ -269,15 +300,25 @@ export function createDingtalkChannel(config: DingtalkConfig, log: (line: string
         })
         await startedClient.connect()
         if (generation !== startedGeneration) { startedClient.disconnect(); return }
-        statusText = 'Stream 已连接'
-        log('[dingtalk] Stream 已连接')
+        statusText = startedClient.connected === true ? 'Stream 已连接' : startedClient.reconnecting === true ? '重连中' : '已断开'
+        lastLoggedStatus = statusText
+        log(statusText === 'Stream 已连接' ? '[dingtalk] Stream 已连接' : `[dingtalk] Stream 尚未就绪（${statusText}）`)
+        // 低频观察后台断线/重连/恢复，确保无前端轮询时日志也能记录自愈状态。
+        statusTimer = setInterval(() => {
+          if (generation !== startedGeneration || !client) { stopStatusTimer(); return }
+          observeLiveStatus()
+        }, 1_000)
+        statusTimer.unref?.()
       } catch (error) {
         if (generation !== startedGeneration) return
+        stopStatusTimer()
         lifecycle.abort()
         tokens.clear()
         reactionTokens.clear()
         client?.disconnect()
         client = undefined
+        statusText = '连接失败'
+        lastLoggedStatus = '连接失败'
         const message = error instanceof Error ? error.message : String(error)
         const missing = /Cannot find package ['"]dingtalk-stream['"]/i.test(message)
         throw new Error(missing ? '缺少依赖 dingtalk-stream' : `钉钉连接失败: ${message}`)
@@ -285,16 +326,19 @@ export function createDingtalkChannel(config: DingtalkConfig, log: (line: string
     },
     async stop() {
       generation++
+      stopStatusTimer()
       lifecycle.abort()
       tokens.clear()
       reactionTokens.clear()
       receiving.clear()
+      seenRobotMessages.clear()
       client?.disconnect()
       client = undefined
       webhooks.clear()
         targets.clear()
         choiceTargets.clear()
       statusText = '已停止'
+      lastLoggedStatus = '已停止'
     },
     async addStatusReaction(message, _state, label, signal) {
       const conversationId = message.context?.conversationId
@@ -386,7 +430,11 @@ export function createDingtalkChannel(config: DingtalkConfig, log: (line: string
         requireDiagnostic(typeof data.accessToken === 'string' && data.accessToken)
       })]
     },
-    status() { return statusText },
+    status() {
+      // DWClient 后台重连/断开时不触发外部回调，读取其实时标志位反映当前状态并同步日志。
+      observeLiveStatus()
+      return statusText
+    },
   }
 }
 

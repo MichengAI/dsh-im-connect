@@ -77,7 +77,7 @@
     "@larksuiteoapi/node-sdk": "^1.36.0",
     "@tencent-connect/qqbot-connector": "^1.2.0",
     "@wecom/aibot-node-sdk": "^1.0.7",
-    "dingtalk-stream": "^2.1.4",
+    "dingtalk-stream": "2.1.7-beta.1",
     "qrcode": "^1.5.4",
     "undici": "^6.29.1"
   },

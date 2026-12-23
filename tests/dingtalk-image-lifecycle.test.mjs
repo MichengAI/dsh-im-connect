@@ -101,3 +101,18 @@ test('Dingtalk adapter shares token across concurrent chats but clears on restar
     assert.equal(calls.filter(c => c.url.endsWith('/oauth2/accessToken')).length, 2)
   } finally { await s.channel.stop(); mock.restoreAll() }
 })
+
+test('Dingtalk enables keepAlive alongside autoReconnect on DWClient', async () => {
+  const s = setup()
+  let receivedOpts
+  mock.method(DWClient.prototype, 'connect', async function () {
+    receivedOpts = this.getConfig()
+    this.connected = true
+  })
+  try {
+    await s.channel.start()
+    assert.equal(receivedOpts?.autoReconnect, true)
+    assert.equal(receivedOpts?.keepAlive, true)
+    assert.equal(s.channel.status(), 'Stream 已连接')
+  } finally { await s.channel.stop(); mock.restoreAll() }
+})

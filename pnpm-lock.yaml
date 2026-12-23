@@ -18,8 +18,8 @@ importers:
         specifier: ^1.0.7
         version: 1.0.7(debug@4.4.3)
       dingtalk-stream:
-        specifier: ^2.1.4
-        version: 2.1.5
+        specifier: 2.1.7-beta.1
+        version: 2.1.7-beta.1
       qrcode:
         specifier: ^1.5.4
         version: 1.5.4
@@ -469,8 +469,8 @@ packages:
   dijkstrajs@1.0.3:
     resolution: {integrity: sha512-qiSlmBq9+BCdCA/L46dw8Uy93mloxsPSbwnm5yrKn2vMPiy8KyAskTF6zuV/j5BMsmOGZDPs7KjU+mjb670kfA==}
 
-  dingtalk-stream@2.1.5:
-    resolution: {integrity: sha512-6H3tSc/mE6hMj4RBB5ntkI4ycC498RobmtMxfLS8eBTRPjBZlhUdDYEHA0asOoTLSzC2PHqupr4D4HVoaU7bRQ==}
+  dingtalk-stream@2.1.7-beta.1:
+    resolution: {integrity: sha512-MBWfDa3KrocwFPf5tOAhG2oM6FFYBN30sQQ7wbz7BPlRcuemAb7SGXbeztS49Pp/3Hiyzhwqjcssf8Yq3Z9DzA==}
 
   dunder-proto@1.0.1:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
@@ -1081,7 +1081,7 @@ snapshots:
 
   dijkstrajs@1.0.3: {}
 
-  dingtalk-stream@2.1.5:
+  dingtalk-stream@2.1.7-beta.1:
     dependencies:
       axios: 1.21.0(debug@4.4.3)
       debug: 4.4.3
