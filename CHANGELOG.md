@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.69] - 2026-12-24
+
+### DeepSeek Harness 0.4 Compatibility
+
+- **Supports DeepSeek Harness `0.4.0-alpha.1` and `0.3.0-rc.5`**: The plugin now runs on DeepSeek Harness `0.4.0-alpha.1` and `0.3.0-rc.5` while keeping compatibility with `0.2.2-rc.1` through `0.3.x`. The supported host range is expanded to `>=0.2.2-rc.1 <0.5.0-0`, and the `0.5.0` generation is rejected by the version gate.
+- **Workspace selection and session association on newer hosts**: Saving account workspace settings, switching or rotating sessions, and associating IM sessions with workspaces now work properly after the host updated how workspace directories are stored. When an individual workspace's directory information cannot be read, it is skipped safely with a diagnostic log instead of blocking other workspaces or attaching sessions to a broken workspace.
+- **Updated compatibility checks and documentation**: Added `0.3.0-rc.5` and `0.4.0-alpha.1` to automated host compatibility verification and updated the README compatibility guides.
+
 ## [1.0.68] - 2026-12-23
 
 ### DingTalk Connection Stability
