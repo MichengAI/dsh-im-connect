@@ -74,6 +74,7 @@ test('实际宿主上传服务产生 Agent 隔离的文件凭据', { skip: !proc
   preparePromptAgent(agent)
   const host = {
     agents: ctx.get('agents'), fileUploads: uploads,
+    effect: fn => { const dispose = fn(); if (typeof dispose === 'function') t.after(dispose); return dispose },
     typert: { lookups: { configure() {} }, contexts: { configureHost() {} } },
     attachments: { admitPromptContent: content => promptAdmission(controllerRoot, {}, content) },
     sessionProjections: { stateOf: () => ({ pending: null }) },

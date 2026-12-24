@@ -2,6 +2,7 @@ import type { Context } from '@deepseek-ai/cordis';
 import type { ChannelInstanceId, ChatKind, SessionRecord } from './session-id.js';
 import { SessionMapStore } from './session-store.js';
 import type { EngineConfig, SendMode } from './types.js';
+import { type WorkspaceEnvironmentRegistry } from './workspace-path.js';
 export interface ChatBinding {
     key: string;
     channelId: ChannelInstanceId;
@@ -14,12 +15,14 @@ export interface ChatBinding {
     };
 }
 type WorkspaceMemberList = {
-    path: string;
+    id?: unknown;
+    path?: string;
+    defaultEnvironmentId?: unknown;
     sessionIds?: readonly string[];
     attachSession(sessionId: string): Promise<void>;
     detachSession?(sessionId: string): Promise<void>;
 };
-type WorkspaceLookup = {
+type WorkspaceLookup = WorkspaceEnvironmentRegistry & {
     list(): WorkspaceMemberList[];
     archivedSessionIds?: readonly string[];
 };

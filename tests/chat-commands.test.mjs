@@ -837,15 +837,15 @@ test('预设、推理、模型页面互通且英语导航没有中文提示', as
 })
 
 
-test('真实宿主 Controller 创建预设会话并在归属失败时保留新 ID', { skip: !process.env.DSH_CHAT_CONTRACT_ROOT }, async () => {
+test('真实宿主 Controller 创建预设会话并在归属失败时保留新 ID', { skip: !process.env.DSH_CHAT_CONTRACT_ROOT }, async (t) => {
   const { join } = await import('node:path')
   const { pathToFileURL } = await import('node:url')
   const { SessionCommandController } = await import(pathToFileURL(join(process.env.DSH_CHAT_CONTRACT_ROOT, 'lib/types/commands.js')).href)
   for (const failAttach of [false, true]) {
     const f = presetFixture()
     const created = []
-    const workspace = { id: 'w1', path: 'D:\\one', sessionIds: ['s1'], async attachSession(id) { if (failAttach) throw new Error('fixture attach failure'); created.push(['attach', id]) } }
-    const registry = { get: id => id === 'w1' ? workspace : undefined, archivedSessionIds: ['archived'] }
+    const workspace = { id: 'w1', path: 'D:\\one', defaultEnvironmentId: 'env-1', sessionIds: ['s1'], async attachSession(id) { if (failAttach) throw new Error('fixture attach failure'); created.push(['attach', id]) } }
+    const registry = { get: id => id === 'w1' ? workspace : undefined, archivedSessionIds: ['archived'], environments: { mainDirectory: id => id === 'env-1' ? 'D:\\one' : undefined } }
     const agents = {
       async createSession(request) {
         assert.deepEqual(Object.keys(request).sort(), ['agentPreset', 'cwd', 'reusable'])
@@ -860,7 +860,8 @@ test('真实宿主 Controller 创建预设会话并在归属失败时保留新 I
         return { agent: { id, session: { id, preset: request.agentPreset } }, agentPreset: request.agentPreset }
       },
     }
-    const controller = new SessionCommandController({ workspaceRegistry: registry }, agents, 'D:\\default')
+    const effect = fn => { const dispose = fn(); if (typeof dispose === 'function') t.after(dispose); return dispose }
+    const controller = new SessionCommandController({ workspaceRegistry: registry, effect }, agents, 'D:\\default')
     f.services.sessionController.create = request => controller.create(request)
     const text = await f.run('/preset id:42')
     const id = created[0][1]

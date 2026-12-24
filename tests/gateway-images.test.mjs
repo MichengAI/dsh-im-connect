@@ -198,6 +198,7 @@ test('real DSH Chat admission: current selection, durable refs, unknown modaliti
   let gate = false
   const host = {
     agents: { get: () => agent },
+    effect: fn => { const dispose = fn(); if (typeof dispose === 'function') t.after(dispose); return dispose },
     typert: { lookups: { configure() {} }, contexts: { configureHost() {} } },
     sessionProjections: { stateOf: () => ({ pending: null }) },
     agentDefaultModel: { currentSelection: () => ({ provider: 'host-default', model: 'host-default' }) },

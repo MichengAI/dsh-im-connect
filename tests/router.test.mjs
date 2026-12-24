@@ -134,6 +134,7 @@ test('real Chat selection owns assembly and request after account initialization
   assert.deepEqual(await request(), { provider: 'account', model: 'text-only', reasoningEffort: 'high' })
   const host = {
     agents: { get: () => agent },
+    effect: fn => { const dispose = fn(); if (typeof dispose === 'function') t.after(dispose); return dispose },
     typert: { lookups: { configure() {} }, contexts: { configureHost() {} } },
     sessionProjections: { stateOf: () => ({ pending: agent.session.events.at(-1).data }) },
     agentDefaultModel: { currentSelection: () => ({ provider: 'global', model: 'default' }) },
@@ -1009,4 +1010,123 @@ test('启动核对冷会话：sessionQuery 异常时安全记录日志并降级�
   await f.router.attachMappedSessions()
   assert.deepEqual(detached, [])
   assert.ok(logs.some(msg => msg.includes('无法读取会话') && msg.includes('disk read failed')))
+})
+
+test('0.4.0 工作区无 path 字段时通过 environments.mainDirectory 挂载会话并在异常环境时安全跳过', async t => {
+  const f = makeRouter(t)
+  const logs = []
+  f.router.log = msg => logs.push(msg)
+  const sessionId = 'im:telegram:dm:1700000000000:env-v3'
+  const attached = []
+  const broken = { id: 'w-broken', defaultEnvironmentId: 'missing-env', sessionIds: [], async attachSession(id) { attached.push(['broken', id]) } }
+  const target = { id: 'w-target', defaultEnvironmentId: 'env-target', sessionIds: [], async attachSession(id) { attached.push(['target', id]) } }
+  const registry = {
+    list: () => [broken, target],
+    environments: {
+      mainDirectory(id) {
+        if (id === 'env-target') return 'D:/chosen-v3'
+        throw new Error(`unknown env ${String(id)}`)
+      },
+    },
+  }
+  f.store.upsert(sessionId, { sessionId, channel: 'telegram', kind: 'dm', chatId: 'env-v3', title: 'v3', cwd: 'D:/chosen-v3/', updatedAt: '2026-01-01T00:00:00Z' })
+  f.ctx.get = name => name === 'workspaceRegistry' ? registry
+    : name === 'sessionController' ? { list: async () => ({ items: [{ sessionId, blank: false }] }) } : undefined
+  await f.router.attachMappedSessions()
+  assert.deepEqual(attached, [['target', sessionId]])
+  assert.ok(logs.some(msg => msg.includes('已把') && msg.includes('D:/chosen-v3')))
+})
+
+test('0.4.0 轮换采用会话时通过 environments.mainDirectory 解析工作区目录', async t => {
+  const f = makeRouter(t)
+  const sessionId = 'adopted-env-v3'
+  let createdCwd
+  f.ctx.agents.create = async opts => {
+    createdCwd = opts.meta?.cwd
+    return createHandle(opts.sessionId)
+  }
+  f.store.upsert('telegram:dm:adopted-v3', {
+    sessionId,
+    channel: 'telegram',
+    kind: 'dm',
+    chatId: 'adopted-v3',
+    title: 'adopted',
+    adopted: true,
+    updatedAt: '2026-01-01T00:00:00Z',
+  })
+  const registry = {
+    list: () => [{ id: 'w-v3', defaultEnvironmentId: 'env-v3', sessionIds: [sessionId] }],
+    environments: {
+      mainDirectory: id => id === 'env-v3' ? 'D:/adopted-v3' : undefined,
+    },
+  }
+  f.ctx.get = name => name === 'workspaceRegistry' ? registry : undefined
+  await f.router.rotate('telegram', 'dm', 'adopted-v3', 'adopted')
+  assert.equal(createdCwd, 'D:/adopted-v3')
+})
+
+test('0.4.0 摘除无 detachSession 方法的工作区空白会话时日志使用 environments.mainDirectory', async t => {
+  const f = makeRouter(t)
+  const logs = []
+  f.router.log = msg => logs.push(msg)
+  const sessionId = 'im:telegram:dm:1700000000000:no-detach-v3'
+  const registry = {
+    list: () => [{ id: 'w-v3', defaultEnvironmentId: 'env-v3', sessionIds: [sessionId] }],
+    environments: {
+      mainDirectory: id => id === 'env-v3' ? 'D:/no-detach-v3' : undefined,
+    },
+  }
+  f.store.upsert(sessionId, { sessionId, channel: 'telegram', kind: 'dm', chatId: 'no-detach-v3', title: '测试', cwd: 'D:/no-detach-v3', updatedAt: '2026-01-01T00:00:00Z' })
+  f.ctx.get = name => name === 'workspaceRegistry' ? registry
+    : name === 'sessionController' ? { list: async () => ({ items: [{ sessionId, blank: true }] }) } : undefined
+  await f.router.attachMappedSessions()
+  assert.ok(logs.some(msg => msg.includes('D:/no-detach-v3') && msg.includes('未提供 detachSession 方法')))
+})
+
+test('0.4.0 无 cwd 历史会话在首项工作区环境异常时不得误挂载到异常工作区', async t => {
+  const f = makeRouter(t)
+  const logs = []
+  f.router.log = msg => logs.push(msg)
+  const sessionId = 'im:telegram:dm:1700000000000:nocwd-v3'
+  const attached = []
+  const broken = { id: 'w-broken', defaultEnvironmentId: 'missing-env', sessionIds: [], async attachSession(id) { attached.push(['broken', id]) } }
+  const healthy = { id: 'w-healthy', defaultEnvironmentId: 'env-healthy', sessionIds: [], async attachSession(id) { attached.push(['healthy', id]) } }
+  const registry = {
+    list: () => [broken, healthy],
+    environments: {
+      mainDirectory(id) {
+        if (id === 'env-healthy') return 'D:/healthy-v3'
+        throw new Error(`unknown env ${String(id)}`)
+      },
+    },
+  }
+  f.store.upsert(sessionId, { sessionId, channel: 'telegram', kind: 'dm', chatId: 'nocwd-v3', title: 'nocwd', updatedAt: '2026-01-01T00:00:00Z' })
+  f.ctx.get = name => name === 'workspaceRegistry' ? registry
+    : name === 'sessionController' ? { list: async () => ({ items: [{ sessionId, blank: false }] }) } : undefined
+  await f.router.attachMappedSessions()
+  assert.deepEqual(attached, [['healthy', sessionId]])
+  assert.ok(logs.some(msg => msg.includes('无法解析工作区环境 missing-env')))
+  assert.ok(logs.some(msg => msg.includes('已把') && msg.includes('D:/healthy-v3')))
+})
+
+test('0.4.0 无 cwd 历史会话在全部工作区环境异常时拒绝挂载并记录日志', async t => {
+  const f = makeRouter(t)
+  const logs = []
+  f.router.log = msg => logs.push(msg)
+  const sessionId = 'im:telegram:dm:1700000000000:all-broken-v3'
+  const attached = []
+  const broken = { id: 'w-broken', defaultEnvironmentId: 'missing-env', sessionIds: [], async attachSession(id) { attached.push(['broken', id]) } }
+  const registry = {
+    list: () => [broken],
+    environments: {
+      mainDirectory(id) { throw new Error(`unknown env ${String(id)}`) },
+    },
+  }
+  f.store.upsert(sessionId, { sessionId, channel: 'telegram', kind: 'dm', chatId: 'all-broken-v3', title: 'all-broken', updatedAt: '2026-01-01T00:00:00Z' })
+  f.ctx.get = name => name === 'workspaceRegistry' ? registry
+    : name === 'sessionController' ? { list: async () => ({ items: [{ sessionId, blank: false }] }) } : undefined
+  await f.router.attachMappedSessions()
+  assert.deepEqual(attached, [])
+  assert.ok(logs.some(msg => msg.includes('无法解析工作区环境 missing-env')))
+  assert.ok(logs.some(msg => msg.includes('挂载会话失败')))
 })

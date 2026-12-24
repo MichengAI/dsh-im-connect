@@ -5,7 +5,7 @@ import { SessionMapStore } from './session-store.js'
 import { readHostDefaultModel, resolveImAgentOptions } from './agent-options.js'
 import type { EngineConfig, SendMode } from './types.js'
 import { KeyedSerialQueue } from './keyed-queue.js'
-import { sameWorkspacePath } from './workspace-path.js'
+import { resolveWorkspaceDirectory, sameWorkspacePath, type WorkspaceEnvironmentRegistry } from './workspace-path.js'
 import { replyText } from './command-locale.js'
 import { readSessionTitle } from './session-title.js'
 import { readLiveSessionHistory, readSessionHistory } from './session-history.js'
@@ -34,8 +34,8 @@ export interface ChatBinding {
   handle?: { agent?: unknown; dispose(): Promise<void> }
 }
 
-type WorkspaceMemberList = { path: string; sessionIds?: readonly string[]; attachSession(sessionId: string): Promise<void>; detachSession?(sessionId: string): Promise<void> }
-type WorkspaceLookup = {
+type WorkspaceMemberList = { id?: unknown; path?: string; defaultEnvironmentId?: unknown; sessionIds?: readonly string[]; attachSession(sessionId: string): Promise<void>; detachSession?(sessionId: string): Promise<void> }
+type WorkspaceLookup = WorkspaceEnvironmentRegistry & {
   list(): WorkspaceMemberList[]
   archivedSessionIds?: readonly string[]
 }
@@ -267,7 +267,10 @@ export class SessionRouter {
     if (record.cwd) return record.cwd
     const registry = this.ctx.get?.('workspaceRegistry') as WorkspaceLookup | undefined
     const workspace = registry?.list?.()?.find(item => item.sessionIds?.includes(record.sessionId))
-    if (workspace) return workspace.path
+    const workspaceDir = resolveWorkspaceDirectory(registry, workspace, (error, envId) => {
+      this.log(`[router] 无法解析工作区环境 ${envId}: ${error instanceof Error ? error.message : String(error)}`)
+    })
+    if (workspaceDir) return workspaceDir
     const controller = this.ctx.get?.('sessionController') as unknown as { list(request: object): Promise<{ items?: Array<{ sessionId: string; cwd?: string }> }> } | undefined
     if (controller?.list) {
       const row = (await controller.list({}))?.items?.find(item => item.sessionId === record.sessionId)
@@ -733,9 +736,11 @@ export class SessionRouter {
   private async syncWorkspaceMembership(record: SessionRecord, blank: boolean | undefined, active = () => true): Promise<void> {
     const { sessionId, channel, cwd } = record
     if (!active() || record.adopted || !isImSessionId(sessionId) || typeof blank !== 'boolean' || this.isArchived(sessionId)) return
+    let registry: WorkspaceLookup | undefined
     let workspaces: WorkspaceMemberList[]
     try {
-      workspaces = (this.ctx.get?.('workspaceRegistry') as WorkspaceLookup | undefined)?.list() ?? []
+      registry = this.ctx.get?.('workspaceRegistry') as WorkspaceLookup | undefined
+      workspaces = registry?.list() ?? []
     } catch (error) {
       this.log(`[router] 无法读取工作区成员: ${error instanceof Error ? error.message : String(error)}`)
       return
@@ -744,7 +749,7 @@ export class SessionRouter {
     // 启动快照之后若已真实开始一轮，不能摘掉已经挂回的会话。
     if (blank && readLiveSessionHistory(this.ctx.agents?.get?.(sessionId)?.session)?.some(event => event.type === 'turn/start')) blank = false
     if (!blank) {
-      if (!members.length) await this.attachWorkspace(sessionId, channel, workspaces, cwd)
+      if (!members.length) await this.attachWorkspace(sessionId, channel, workspaces, cwd, registry)
       return
     }
     for (const workspace of members) {
@@ -753,7 +758,10 @@ export class SessionRouter {
         if (typeof workspace.detachSession === 'function') {
           await workspace.detachSession(sessionId)
         } else {
-          this.log(`[router] 工作区 ${workspace.path} 未提供 detachSession 方法，无法摘除 ${sessionId}`)
+          const label = resolveWorkspaceDirectory(registry, workspace, (error, envId) => {
+            this.log(`[router] 无法解析工作区环境 ${envId}: ${error instanceof Error ? error.message : String(error)}`)
+          }) ?? String(workspace.id ?? '未知工作区')
+          this.log(`[router] 工作区 ${label} 未提供 detachSession 方法，无法摘除 ${sessionId}`)
         }
       } catch (error) {
         this.log(`[router] 无法摘除空白 IM 会话 ${sessionId}: ${error instanceof Error ? error.message : String(error)}`)
@@ -761,19 +769,28 @@ export class SessionRouter {
     }
   }
 
-  private async attachWorkspace(sessionId: string, channelId: string, workspaces: WorkspaceMemberList[], cwd?: string): Promise<void> {
+  private async attachWorkspace(sessionId: string, channelId: string, workspaces: WorkspaceMemberList[], cwd?: string, registry?: WorkspaceLookup): Promise<void> {
     if (!workspaces.length) return
     const preferred = cwd || this.resolveConfig(channelId).cwd || process.cwd()
-    const ordered = [...workspaces].sort((left, right) => {
-      const leftHit = this.samePath(left.path, preferred) ? 0 : 1
-      const rightHit = this.samePath(right.path, preferred) ? 0 : 1
+    const entries = workspaces.map(workspace => ({
+      workspace,
+      dir: resolveWorkspaceDirectory(registry, workspace, (error, envId) => {
+        this.log(`[router] 无法解析工作区环境 ${envId}: ${error instanceof Error ? error.message : String(error)}`)
+      }),
+    }))
+    // 0.4.0+ 的 attachSession 不再比对会话目录，必须显式排除主目录解析失败的异常工作区，避免无 cwd 历史会话被静默误挂。
+    const candidates = entries.filter((item): item is { workspace: WorkspaceMemberList; dir: string } =>
+      item.dir !== undefined && (!cwd || this.samePath(item.dir, preferred)))
+    const ordered = [...candidates].sort((left, right) => {
+      const leftHit = this.samePath(left.dir, preferred) ? 0 : 1
+      const rightHit = this.samePath(right.dir, preferred) ? 0 : 1
       return leftHit - rightHit
     })
     let lastError = ''
-    for (const workspace of ordered.filter(item => !cwd || this.samePath(item.path, preferred))) {
+    for (const { workspace, dir } of ordered) {
       try {
         await workspace.attachSession(sessionId)
-        this.log(`[router] 已把 ${sessionId} 挂到工作区 ${workspace.path}`)
+        this.log(`[router] 已把 ${sessionId} 挂到工作区 ${dir}`)
         return
       } catch (error) {
         lastError = error instanceof Error ? error.message : String(error)

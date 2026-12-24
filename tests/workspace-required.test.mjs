@@ -61,3 +61,87 @@ test('选中已有工作区后允许保存', async (t) => {
   assert.equal(result.ok, true)
   assert.equal(manager.store.channels[result.accountId].cwd, 'D:/proj/')
 })
+
+function makeEnvManager(t, workspaces, envDirs) {
+  const stateDir = mkdtempSync(join(tmpdir(), 'im-connect-workspace-env-'))
+  const manager = new ChannelManager({
+    ctx: {
+      permissionPresets: { names: ['review'], defaultPreset: 'review', optionOf: (name) => ({ value: name, name }) },
+      get(name) {
+        if (name !== 'workspaceRegistry') return undefined
+        return {
+          list: () => workspaces,
+          environments: {
+            mainDirectory(id) {
+              if (envDirs instanceof Error) throw envDirs
+              if (!(id in envDirs)) throw new Error(`unknown environment: ${String(id)}`)
+              return envDirs[id]
+            },
+          },
+        }
+      },
+    },
+    stateDir,
+    log: () => undefined,
+    engineConfig: {
+      cwd: 'D:\\DeepSeekHarness\\Data\\profiles\\desktop',
+      provider: 'provider',
+      model: 'model',
+      agentPreset: 'standard',
+      mergeTimeoutSecs: 5,
+      permissionPreset: 'review',
+    },
+  })
+  manager.startOne = async () => undefined
+  t.after(() => {
+    manager.disposeApi()
+    rmSync(stateDir, { recursive: true, force: true })
+  })
+  return manager
+}
+
+test('0.4.0 工作区移除 path 时通过 environments.mainDirectory 校验并允许保存', async (t) => {
+  const manager = makeEnvManager(t, [{ id: 'w1', defaultEnvironmentId: 'env-1' }], { 'env-1': 'D:/proj-v3' })
+  const rejected = await manager.connect('telegram', { token: 'unlisted-workspace-v3' }, settings)
+  assert.deepEqual(rejected, { ok: false, error: '请选择工作区' })
+  const accepted = await manager.connect('telegram', { token: 'listed-workspace-v3' }, { ...settings, cwd: 'D:/proj-v3/' })
+  assert.equal(accepted.ok, true)
+  assert.equal(manager.store.channels[accepted.accountId].cwd, 'D:/proj-v3/')
+})
+
+test('0.4.0 environments.mainDirectory 抛错时安全跳过异常记录且不中断其余工作区校验', async (t) => {
+  const manager = makeEnvManager(
+    t,
+    [{ id: 'bad', defaultEnvironmentId: 'missing-env' }, { id: 'ok', defaultEnvironmentId: 'env-ok' }],
+    { 'env-ok': 'D:/ok-v3' },
+  )
+  const accepted = await manager.connect('telegram', { token: 'ok-after-bad' }, { ...settings, cwd: 'D:/ok-v3' })
+  assert.equal(accepted.ok, true)
+  const rejected = await manager.connect('telegram', { token: 'reject-unregistered' }, { ...settings, cwd: 'D:/not-registered' })
+  assert.deepEqual(rejected, { ok: false, error: '请选择工作区' })
+})
+
+test('resolveWorkspaceDirectory 跳过空 envId 并裁剪返回目录前后空白', async () => {
+  const { resolveWorkspaceDirectory } = await import('../lib/engine/workspace-path.js')
+  let called = 0
+  const registry = {
+    environments: {
+      mainDirectory(id) {
+        called += 1
+        if (id === 'env-padded') return '  D:/padded  '
+        if (id === 'env-space') return '   '
+        if (id === 'env-throw') throw new Error('boom')
+        return 123
+      },
+    },
+  }
+  assert.equal(resolveWorkspaceDirectory(registry, { defaultEnvironmentId: '', path: 'D:/legacy' }), 'D:/legacy')
+  assert.equal(resolveWorkspaceDirectory(registry, { defaultEnvironmentId: '   ', path: '  D:/legacy-pad  ' }), 'D:/legacy-pad')
+  assert.equal(called, 0)
+  assert.equal(resolveWorkspaceDirectory(registry, { defaultEnvironmentId: 'env-padded' }), 'D:/padded')
+  assert.equal(resolveWorkspaceDirectory(registry, { defaultEnvironmentId: 'env-space', path: 'D:/fb' }), 'D:/fb')
+  assert.equal(resolveWorkspaceDirectory(registry, { defaultEnvironmentId: 'env-num' }), undefined)
+  const errs = []
+  assert.equal(resolveWorkspaceDirectory(registry, { defaultEnvironmentId: 'env-throw', path: 'D:/fb2' }, (err, id) => errs.push([id, err.message])), 'D:/fb2')
+  assert.deepEqual(errs, [['env-throw', 'boom']])
+})

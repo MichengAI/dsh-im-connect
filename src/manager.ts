@@ -22,7 +22,7 @@ import { normalizeAssistantModel, normalizePermission, normalizeWorkspacePath, t
 import type { ChannelAdapter, EngineConfig, ImMessage, SendMode } from './engine/types.js'
 import { KeyedSerialQueue } from './engine/keyed-queue.js'
 import { backupCorruptFileSync, writeFileAtomicSync } from './engine/atomic-file.js'
-import { sameWorkspacePath } from './engine/workspace-path.js'
+import { resolveWorkspaceDirectory, sameWorkspacePath, type WorkspaceEnvironmentRegistry, type WorkspacePathEntry } from './engine/workspace-path.js'
 
 export const API_CLIENT_HEADER = 'x-dsh-im-connect-client'
 const MAX_API_BODY_BYTES = 1024 * 1024
@@ -1379,11 +1379,16 @@ export class ChannelManager {
 
   private registeredWorkspacePaths(): string[] | undefined {
     try {
-      const registry = this.ctx.get?.('workspaceRegistry') as { list?: () => Array<{ path?: unknown }> } | undefined
+      const registry = this.ctx.get?.('workspaceRegistry') as (WorkspaceEnvironmentRegistry & { list?: () => WorkspacePathEntry[] }) | undefined
       if (typeof registry?.list !== 'function') return undefined
       const items = registry.list()
       if (!Array.isArray(items)) return undefined
-      return items.flatMap(item => typeof item?.path === 'string' && item.path.trim() ? [item.path] : [])
+      return items.flatMap(item => {
+        const dir = resolveWorkspaceDirectory(registry, item, (error, envId) => {
+          this.log(`[manager] 无法解析工作区环境 ${envId}: ${error instanceof Error ? error.message : String(error)}`)
+        })
+        return dir ? [dir] : []
+      })
     } catch {
       return undefined
     }
