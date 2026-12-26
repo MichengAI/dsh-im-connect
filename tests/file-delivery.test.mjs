@@ -185,6 +185,117 @@ import { pathToFileURL } from 'node:url'
 import { join } from 'node:path'
 import { mkdir } from 'node:fs/promises'
 
+test('0.4.0-alpha.1 scopeOf 返回 workspaceRoot 时沿用旧 readBytes 字符串路径签名', async t => {
+  const f = fixture(['sub/report.pdf']), reads = []
+  const scope = { sessionId: 'im:s', workspaceRoot: 'D:\\a1-workspace' }
+  const sender = new FileDelivery({
+    get(name) {
+      if (name !== 'workspaceFiles') return
+      return {
+        scopeOf: async () => scope,
+        readBytes: async (sc, path, options) => {
+          reads.push({ scope: sc, path, options })
+          return { data: Buffer.from('a1-bytes'), offset: 0, eof: true }
+        },
+      }
+    },
+  }, () => {})
+  t.after(() => sender.dispose())
+  const files = []
+  const channel = { id: 'test', send: async () => {}, sendFile: async (_, file) => files.push(file) }
+  await sender.deliver(f.session, f.closing, () => ({ channel, chatId: 'c' }))
+  assert.equal(files.length, 1)
+  assert.equal(Buffer.from(files[0].data).toString(), 'a1-bytes')
+  assert.deepEqual(reads[0], { scope, path: 'sub/report.pdf', options: {} })
+})
+
+test('0.4.0-alpha.2 通过 scopeOf 获取授权范围并向 readBytes 传绝对路径与 hostId', async t => {
+  const f = fixture(['sub/report.pdf', 'D:\\outside\\绝对.pdf']), calls = []
+  f.events.splice(1, 0, { seq: 1, type: 'deliverables/presented', data: { turn: 1, files: [{ path: 'sub/report.pdf' }, { path: 'D:\\outside\\绝对.pdf' }] } })
+  const scope = { sessionId: 'im:s', roots: [{ host: { kind: 'local' }, rootDir: 'D:\\authoritative' }] }
+  const sender = new FileDelivery({
+    get(name) {
+      if (name !== 'workspaceFiles') return
+      return {
+        scopeOf: async (id) => { calls.push({ op: 'scopeOf', id }); return scope },
+        readBytes: async (sc, location, options, signal) => {
+          calls.push({ op: 'readBytes', scope: sc, location, options, aborted: signal.aborted })
+          return { data: Buffer.from(`content:${location.path}`), offset: 0, eof: true }
+        },
+      }
+    },
+  }, () => {})
+  t.after(() => sender.dispose())
+  const files = []
+  const channel = { id: 'test', send: async () => {}, sendFile: async (_, file) => files.push(file) }
+  await sender.deliver(f.session, f.closing, () => ({ channel, chatId: 'c' }))
+  assert.equal(files.length, 2)
+  assert.equal(Buffer.from(files[0].data).toString(), 'content:D:\\authoritative\\sub\\report.pdf')
+  assert.equal(Buffer.from(files[1].data).toString(), 'content:D:\\outside\\绝对.pdf')
+  assert.deepEqual(calls.find(c => c.op === 'scopeOf'), { op: 'scopeOf', id: 'im:s' })
+  const reads = calls.filter(c => c.op === 'readBytes')
+  assert.deepEqual(reads[0].scope, scope)
+  assert.deepEqual(reads[0].location, { path: 'D:\\authoritative\\sub\\report.pdf' })
+  assert.deepEqual(reads[0].options, {})
+  assert.deepEqual(reads[1].location, { path: 'D:\\outside\\绝对.pdf' })
+})
+
+test('0.4.0-alpha.2 远程 exec-host 会话透传 hostId 并按 POSIX 解析相对路径', async t => {
+  const f = fixture(['out/报告.pdf']), reads = []
+  f.session.header.cwd = '/home/dev/proj'
+  const scope = { sessionId: 'im:s', roots: [{ host: { kind: 'exec-host', id: 'ssh-dev' }, rootDir: '/home/dev/proj' }] }
+  const sender = new FileDelivery({
+    get(name) {
+      if (name !== 'workspaceFiles') return
+      return {
+        scopeOf: async () => scope,
+        readBytes: async (sc, location, options) => {
+          reads.push({ scope: sc, location, options })
+          return { data: Buffer.from('remote-bytes'), offset: 0, eof: true }
+        },
+      }
+    },
+  }, () => {})
+  t.after(() => sender.dispose())
+  const files = []
+  const channel = { id: 'test', send: async () => {}, sendFile: async (_, file) => files.push(file) }
+  await sender.deliver(f.session, f.closing, () => ({ channel, chatId: 'c' }))
+  assert.equal(files.length, 1)
+  assert.equal(Buffer.from(files[0].data).toString(), 'remote-bytes')
+  assert.deepEqual(reads[0], { scope, location: { path: '/home/dev/proj/out/报告.pdf', hostId: 'ssh-dev' }, options: {} })
+})
+
+test('0.4.0-alpha.2 scopeOf 缺失或存在歧义多根时拒绝读取并提示失败', async t => {
+  for (const mode of ['undefined', 'empty', 'ambiguous-local', 'ambiguous-remote']) {
+    const f = fixture([mode === 'ambiguous-remote' ? '/abs/file.pdf' : 'rel/file.pdf'])
+    let readCalled = false
+    const errors = []
+    const scope =
+      mode === 'undefined' ? undefined
+        : mode === 'empty' ? { sessionId: 'im:s', roots: [] }
+          : mode === 'ambiguous-local'
+            ? { sessionId: 'im:s', roots: [{ host: { kind: 'local' }, rootDir: 'D:\\a' }, { host: { kind: 'local' }, rootDir: 'D:\\b' }] }
+            : { sessionId: 'im:s', roots: [{ host: { kind: 'exec-host', id: 'h1' }, rootDir: '/a' }, { host: { kind: 'exec-host', id: 'h2' }, rootDir: '/a' }] }
+    const sender = new FileDelivery({
+      get(name) {
+        if (name !== 'workspaceFiles') return
+        return {
+          scopeOf: async () => scope,
+          readBytes: async () => { readCalled = true; return { data: Buffer.from('bad'), offset: 0, eof: true } },
+        }
+      },
+    }, () => {})
+    t.after(() => sender.dispose())
+    const files = []
+    const channel = { id: 'test', send: async (_, text) => errors.push(text), sendFile: async (_, file) => files.push(file) }
+    const ok = await sender.deliver(f.session, f.closing, () => ({ channel, chatId: 'c' }))
+    assert.equal(ok, false, mode)
+    assert.equal(readCalled, false, mode)
+    assert.equal(files.length, 0, mode)
+    assert.equal(errors.length, 1, mode)
+  }
+})
+
 test('真实宿主文件服务读取工作区外文件并拒绝目录', { skip: !process.env.DSH_FILE_CONTRACT_ROOT }, async t => {
   const root = process.env.DSH_FILE_CONTRACT_ROOT
   const { readFile } = await import('node:fs/promises')
@@ -203,6 +314,13 @@ test('真实宿主文件服务读取工作区外文件并拒绝目录', { skip: 
   if (version !== '0.1.2-rc.1') {
     const { WorkspaceFiles } = await import(pathToFileURL(join(root, 'dsh-api-workspace-files/lib/index.js')).href)
     workspaceFiles = new WorkspaceFiles(ctx, WorkspaceFiles.Config({}))
+    if (typeof workspaceFiles.scopeOf === 'function') {
+      // 0.4.0-alpha.2+ 通过 scopeOf 解析 live Session 根与执行主机授权。
+      ctx.provide('sessions')
+      ctx.set('sessions', { get: id => id === 'im:s' ? { id, seq: 0 } : undefined })
+      ctx.provide('sandboxPolicy')
+      ctx.set('sandboxPolicy', { workspaceRoot: cwd, resolve: () => ({ workspaceRoot: cwd }) })
+    }
   }
   const sent = [], errors = []
   const sender = new FileDelivery({ get: name => name === 'fs' ? fs : name === 'workspaceFiles' ? workspaceFiles : undefined }, () => {})

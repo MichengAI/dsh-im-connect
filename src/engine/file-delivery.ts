@@ -1,8 +1,9 @@
-import { basename, resolve } from 'node:path'
+import { basename, posix, resolve, win32 } from 'node:path'
 import type { ChannelAdapter } from './types.js'
 import { KeyedSerialQueue } from './keyed-queue.js'
 import { replyText, withReplyLocale } from './command-locale.js'
 import { readLiveSessionHistory } from './session-history.js'
+import { sameWorkspacePath } from './workspace-path.js'
 
 type Event = { type?: string; seq?: number; surfaceOp?: unknown; data?: any }
 export interface DeliverySession {
@@ -101,6 +102,41 @@ export class FileDelivery {
 }
 
 type WorkspaceFileBytes = { data: string; eof: boolean; offset: number }
+type WorkspaceFileHost =
+  | { readonly kind: 'local' }
+  | { readonly kind: 'exec-host'; readonly id: string }
+type WorkspaceRootBinding = { readonly host: WorkspaceFileHost; readonly rootDir: string }
+type WorkspaceFileScopeV2 = { readonly sessionId: string; readonly roots: readonly WorkspaceRootBinding[] }
+type WorkspaceLocation = { readonly path: string; readonly hostId?: string }
+
+function isAbsoluteWirePath(path: string): boolean {
+  return path.startsWith('/') || path.startsWith('\\\\') || /^[A-Za-z]:[/\\]/u.test(path)
+}
+
+function resolveLocationPath(baseDir: string, targetPath: string): string {
+  if (isAbsoluteWirePath(targetPath)) return targetPath
+  return baseDir.startsWith('/') ? posix.resolve(baseDir, targetPath) : win32.resolve(baseDir, targetPath)
+}
+
+function selectScopeRoot(roots: readonly WorkspaceRootBinding[], cwd: string, targetPath: string): WorkspaceRootBinding | undefined {
+  const matchesCwd = (rootDir: string) =>
+    sameWorkspacePath(rootDir, cwd, rootDir.startsWith('/') ? 'linux' : process.platform)
+  const localRoots = roots.filter(entry => entry.host.kind === 'local')
+  if (localRoots.length === 1) return localRoots[0]
+  if (localRoots.length > 1) {
+    const matched = localRoots.filter(entry => matchesCwd(entry.rootDir))
+    if (matched.length === 1) return matched[0]
+    // 多个本机根目录且相对路径无法唯一定位时拒绝猜测，防止误读错误工作区文件。
+    return isAbsoluteWirePath(targetPath) ? localRoots[0] : undefined
+  }
+  const remoteRoots = roots.filter(entry => entry.host.kind === 'exec-host')
+  if (remoteRoots.length === 1) return remoteRoots[0]
+  if (remoteRoots.length > 1) {
+    const matched = remoteRoots.filter(entry => matchesCwd(entry.rootDir))
+    return matched.length === 1 ? matched[0] : undefined
+  }
+  return undefined
+}
 
 /** `readBytes(scope, path, {}, signal)` 不带 range：要么整文件，要么 too-large 抛错，不返回分片。0.1.7-alpha.1、alpha.2 和 rc.1 该分支写的是 `offset: 0, eof: true`。缺字段按完整文件处理；显式 `eof: false` 或非零 offset 仍拒绝。 */
 function encodeFileBytes(result: { data: unknown; eof?: boolean; offset?: number }): WorkspaceFileBytes {
@@ -111,7 +147,7 @@ function encodeFileBytes(result: { data: unknown; eof?: boolean; offset?: number
   throw new Error('incomplete-file')
 }
 
-/** 0.1.5 用 readAll；0.1.7 起改为 readBytes({}, 完整文件)；0.1.2-rc.1 没有该服务，走本机 fs。0.1.6 已不在 peer 里，不再单独分支。 */
+/** 0.1.5 用 readAll；0.1.7~0.3.x 用 readBytes({ sessionId, workspaceRoot }, path, {}, signal)；0.4.0-alpha.1 新增 scopeOf() 返回 { sessionId, workspaceRoot }；0.4.0-alpha.2 起 scopeOf() 返回 { sessionId, roots } 并改签为 (scope, { path, hostId? }, {}, signal) 且要求绝对路径；0.1.2-rc.1 没有该服务，走本机 fs。 */
 async function readWorkspaceFile(
   host: { get(name: string): unknown },
   sessionId: string,
@@ -121,12 +157,34 @@ async function readWorkspaceFile(
 ): Promise<WorkspaceFileBytes> {
   const files = host.get('workspaceFiles') as {
     readAll?(scope: { sessionId: string; workspaceRoot: string }, path: string, signal: AbortSignal): Promise<{ data: unknown; eof?: boolean; offset?: number }>
-    readBytes?(scope: { sessionId: string; workspaceRoot: string }, path: string, options: object, signal: AbortSignal): Promise<{ data: unknown; eof?: boolean; offset?: number }>
+    scopeOf?(sessionId: string, signal?: AbortSignal): Promise<{ sessionId: string; workspaceRoot?: string; roots?: readonly WorkspaceRootBinding[] } | undefined>
+    readBytes?(
+      scope: { sessionId: string; workspaceRoot: string } | WorkspaceFileScopeV2,
+      pathOrLocation: string | WorkspaceLocation,
+      options: object,
+      signal: AbortSignal,
+    ): Promise<{ data: unknown; eof?: boolean; offset?: number }>
   } | undefined
   if (typeof files?.readAll === 'function') {
     return encodeFileBytes(await files.readAll({ sessionId, workspaceRoot: cwd }, path, signal))
   }
   if (typeof files?.readBytes === 'function') {
+    if (typeof files.scopeOf === 'function') {
+      const scope = await files.scopeOf(sessionId, signal)
+      if (scope && Array.isArray(scope.roots)) {
+        if (!scope.roots.length) throw new Error('file-delivery-unavailable')
+        const root = selectScopeRoot(scope.roots, cwd, path)
+        if (!root) throw new Error('file-delivery-unavailable')
+        const location: WorkspaceLocation = root.host.kind === 'exec-host'
+          ? { path: resolveLocationPath(root.rootDir, path), hostId: root.host.id }
+          : { path: resolveLocationPath(root.rootDir || cwd, path) }
+        return encodeFileBytes(await files.readBytes(scope as WorkspaceFileScopeV2, location, {}, signal))
+      }
+      if (scope && typeof scope.workspaceRoot === 'string') {
+        return encodeFileBytes(await files.readBytes({ sessionId: scope.sessionId, workspaceRoot: scope.workspaceRoot }, path, {}, signal))
+      }
+      throw new Error('file-delivery-unavailable')
+    }
     return encodeFileBytes(await files.readBytes({ sessionId, workspaceRoot: cwd }, path, {}, signal))
   }
   return readLegacyFile(host, cwd, path, signal)
