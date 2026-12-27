@@ -64,8 +64,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 仅保留下限基准、0.2.2-rc.5、0.3.0-rc.1 ~ 0.3.0-rc.5 与 0.4.0-alpha.1 / 0.4.0-alpha.2
-        dsh: [0.2.2-rc.1, 0.2.2-rc.5, 0.3.0-rc.1, 0.3.0-rc.2, 0.3.0-rc.3, 0.3.0-rc.4, 0.3.0-rc.5, 0.4.0-alpha.1, 0.4.0-alpha.2]
+        # 仅保留下限基准、0.2.2-rc.5、0.3.0-rc.1 ~ 0.3.0-rc.5、0.4.0-alpha.1、0.4.0-alpha.2 与 0.4.0-rc.1
+        dsh: [0.2.2-rc.1, 0.2.2-rc.5, 0.3.0-rc.1, 0.3.0-rc.2, 0.3.0-rc.3, 0.3.0-rc.4, 0.3.0-rc.5, 0.4.0-alpha.1, 0.4.0-alpha.2, 0.4.0-rc.1]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -153,8 +153,8 @@ jobs:
                 "@deepseek-ai/dsh-session-store@${ver}"
                 "@deepseek-ai/dsh-session-data@${ver}"
               )
-            else
-              # 0.4.0-alpha.2+ 宿主 peer 要求 Cordis 4.2.2-alpha.4、Schemastery 3.20.2-alpha.4 与 timer 1.3.2-alpha.4
+            elif [[ "$ver" == 0.4.0-alpha.2 ]]; then
+              # 0.4.0-alpha.2 宿主 peer 要求 Cordis 4.2.2-alpha.4、Schemastery 3.20.2-alpha.4 与 timer 1.3.2-alpha.4
               cordis="4.2.2-alpha.4"
               schema="3.20.2-alpha.4"
               extra_auth_pkgs=(
@@ -162,6 +162,19 @@ jobs:
                 "@deepseek-ai/cordis-plugin-loader@1.2.2-alpha.4"
                 "@deepseek-ai/cordis-plugin-group@1.2.2-alpha.4"
                 "@deepseek-ai/cordis-plugin-timer@1.3.2-alpha.4"
+                "@deepseek-ai/dsh-host-authentication-token@${ver}"
+                "@deepseek-ai/dsh-session-store@${ver}"
+                "@deepseek-ai/dsh-session-data@${ver}"
+              )
+            else
+              # 0.4.0-rc.1+ 宿主 peer 要求 Cordis 4.3.0、Schemastery 3.21.0 与 timer 1.4.0
+              cordis="4.3.0"
+              schema="3.21.0"
+              extra_auth_pkgs=(
+                "@deepseek-ai/cordis-plugin-include@1.3.0"
+                "@deepseek-ai/cordis-plugin-loader@1.3.0"
+                "@deepseek-ai/cordis-plugin-group@1.3.0"
+                "@deepseek-ai/cordis-plugin-timer@1.4.0"
                 "@deepseek-ai/dsh-host-authentication-token@${ver}"
                 "@deepseek-ai/dsh-session-store@${ver}"
                 "@deepseek-ai/dsh-session-data@${ver}"
@@ -248,8 +261,8 @@ jobs:
                 "@deepseek-ai/dsh-session-store@${ver}"
                 "@deepseek-ai/dsh-session-data@${ver}"
               )
-            else
-              # 0.4.0-alpha.2+ 宿主 peer 要求 Cordis 4.2.2-alpha.4、Schemastery 3.20.2-alpha.4 与 timer 1.3.2-alpha.4
+            elif [[ "$ver" == 0.4.0-alpha.2 ]]; then
+              # 0.4.0-alpha.2 宿主 peer 要求 Cordis 4.2.2-alpha.4、Schemastery 3.20.2-alpha.4 与 timer 1.3.2-alpha.4
               cordis="4.2.2-alpha.4"
               schema="3.20.2-alpha.4"
               extra_file_pkgs=(
@@ -257,6 +270,19 @@ jobs:
                 "@deepseek-ai/cordis-plugin-loader@1.2.2-alpha.4"
                 "@deepseek-ai/cordis-plugin-group@1.2.2-alpha.4"
                 "@deepseek-ai/cordis-plugin-timer@1.3.2-alpha.4"
+                "@deepseek-ai/dsh-host-authentication-token@${ver}"
+                "@deepseek-ai/dsh-session-store@${ver}"
+                "@deepseek-ai/dsh-session-data@${ver}"
+              )
+            else
+              # 0.4.0-rc.1+ 宿主 peer 要求 Cordis 4.3.0、Schemastery 3.21.0 与 timer 1.4.0
+              cordis="4.3.0"
+              schema="3.21.0"
+              extra_file_pkgs=(
+                "@deepseek-ai/cordis-plugin-include@1.3.0"
+                "@deepseek-ai/cordis-plugin-loader@1.3.0"
+                "@deepseek-ai/cordis-plugin-group@1.3.0"
+                "@deepseek-ai/cordis-plugin-timer@1.4.0"
                 "@deepseek-ai/dsh-host-authentication-token@${ver}"
                 "@deepseek-ai/dsh-session-store@${ver}"
                 "@deepseek-ai/dsh-session-data@${ver}"

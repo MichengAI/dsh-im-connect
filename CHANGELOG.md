@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.71] - 2026-12-27
+
+### DeepSeek Harness 0.4 Compatibility
+
+- **Supports DeepSeek Harness `0.4.0-rc.1`**: The plugin now runs smoothly on DeepSeek Harness `0.4.0-rc.1` while maintaining full compatibility with `0.2.2-rc.1` through `0.4.0-alpha.2` (`<0.5.0-0`).
+- **Updated compatibility verification and documentation**: Added `0.4.0-rc.1` to automated host compatibility verification and updated the README compatibility guides.
+
 ## [1.0.70] - 2026-12-26
 
 ### DeepSeek Harness 0.4 Compatibility

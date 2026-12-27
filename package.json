@@ -1,6 +1,6 @@
 {
   "name": "@michengai/dsh-im-connect",
-  "version": "1.0.70",
+  "version": "1.0.71",
   "description": "DSH IM Connect — 将主流即时通讯平台接入本机 DeepSeek Harness · Connect major messaging platforms to local DeepSeek Harness agents",
   "type": "module",
   "packageManager": "pnpm@11.22.0",
@@ -98,22 +98,22 @@
     }
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.2.2-alpha.4",
-    "@deepseek-ai/dsh-agent": "0.4.0-alpha.2",
-    "@deepseek-ai/dsh-client-locale": "0.4.0-alpha.2",
-    "@deepseek-ai/dsh-client-ui-primitives": "0.4.0-alpha.2",
-    "@deepseek-ai/dsh-client-ui-settings": "0.4.0-alpha.2",
-    "@deepseek-ai/dsh-client-ui-slots": "0.4.0-alpha.2",
-    "@deepseek-ai/dsh-error": "0.4.0-alpha.2",
-    "@deepseek-ai/dsh-host-webserver": "0.4.0-alpha.2",
-    "@deepseek-ai/schemastery": "3.20.2-alpha.4",
+    "@deepseek-ai/cordis": "4.3.0",
+    "@deepseek-ai/dsh-agent": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-locale": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-settings": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-slots": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-error": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-host-webserver": "0.4.0-rc.1",
+    "@deepseek-ai/schemastery": "3.21.0",
     "@types/node": "^22.10.0",
     "@types/qrcode": "^1.5.6",
     "esbuild": "^0.25.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "typescript": "5.9.3",
-    "@deepseek-ai/dsh-llm": "0.4.0-alpha.2"
+    "@deepseek-ai/dsh-llm": "0.4.0-rc.1"
   },
   "dsh": {
     "manifestVersion": 1,
