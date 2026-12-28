@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.72] - 2026-12-29
+
+### Configurable Menu & List Expiration
+
+- **Configurable expiration duration for menus and numbered lists (#116)**: Added the optional plugin configuration field `choiceTtlMinutes` (integer `1–1440` minutes, default `15`; reload or restart the plugin to apply changes). Menu cards, navigation buttons, numbered text lists (`/sessions`, `/workspaces`, `/models`, `/presets`, `/unbind`), `/reasoning` choices, and DingTalk card button tracking now share the configured duration, and expiration hints update to match (keeping the exact default 15-minute wording when unconfigured).
+- **Safety boundaries remain independent**: Tool approvals (5-minute timeout) and interactive question option cards (15-minute button expiry, including multi-select refreshes) do not extend when increasing menu duration. Actor, chat, session checks, single-use consumption, and exiting menus with ordinary text remain unchanged.
+- **Invalid config protection and documentation**: Out-of-range or non-integer `choiceTtlMinutes` values are rejected by configuration validation (and log a warning while falling back to 15 minutes if validation is bypassed). Updated the English and Chinese READMEs to explain cache limits, early-invalidation conditions, and platform-specific differences (Discord deferred slash-command follow-ups, WeCom 5-second card update window, and pending long-term live verification on Feishu).
+
 ## [1.0.71] - 2026-12-27
 
 ### DeepSeek Harness 0.4 Compatibility
