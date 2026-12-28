@@ -194,6 +194,8 @@ export interface EngineConfig {
     segmentDelayMaxSecs?: number;
     /** 距上一条用户消息超过该分钟数时，下一条消息开新会话；0 或缺省表示不启用。 */
     sessionIdleMinutes?: number;
+    /** 菜单卡片、列表序号及钉钉卡片按钮的最长有效期（分钟，1–1440，默认 15；不含工具审批与宿主提问）。 */
+    choiceTtlMinutes?: number;
     /**
      * 思考过程的投递策略。`mode` 缺省为 `off`：只有渠道实现 `sendThinking` 且显式开启时才发。
      * 开启后按 `intervalMs` 节流刷新同一条折叠消息，回合结束时收口。

@@ -16,7 +16,7 @@ export function createChannelAdapter(
   config: Record<string, string>,
   log: (line: string) => void,
   stateDir: string,
-  options?: { accountId?: string; accountLabel?: string; host?: { get(name: string): unknown }; onWeixinBotToken?: (token: string | undefined) => void | Promise<void>; loadFeishuSdk?: () => Promise<typeof import('@larksuiteoapi/node-sdk')> },
+  options?: { accountId?: string; accountLabel?: string; choiceTtlMinutes?: number; host?: { get(name: string): unknown }; onWeixinBotToken?: (token: string | undefined) => void | Promise<void>; loadFeishuSdk?: () => Promise<typeof import('@larksuiteoapi/node-sdk')> },
 ): ChannelAdapter | undefined {
   let adapter: ChannelAdapter | undefined
   const imageOptions = ['qq', 'wecom', 'dingtalk'].includes(id)
@@ -52,7 +52,7 @@ export function createChannelAdapter(
     case 'wecom':
       adapter = createWecomChannel({ botId: config.botId, secret: config.secret, wsUrl: config.wsUrl, ...imageOptions, host: options?.host }, log); break
     case 'dingtalk':
-      adapter = createDingtalkChannel({ clientId: config.clientId, clientSecret: config.clientSecret, ...imageOptions, host: options?.host }, log); break
+      adapter = createDingtalkChannel({ clientId: config.clientId, clientSecret: config.clientSecret, ...imageOptions, choiceTtlMinutes: options?.choiceTtlMinutes, host: options?.host }, log); break
     case 'qq':
       adapter = createQqChannel({ appId: config.appId, appSecret: config.appSecret, ...imageOptions, host: options?.host }, log); break
     case 'slack':

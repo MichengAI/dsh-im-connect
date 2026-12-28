@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { mkdirSync } from 'node:fs'
 import { ChannelManager } from './manager.js'
 import { DEFAULT_THINKING_MAX_CHARS, type EngineConfig } from './engine/types.js'
+import { DEFAULT_CHOICE_TTL_MINUTES, MAX_CHOICE_TTL_MINUTES, MIN_CHOICE_TTL_MINUTES, normalizeChoiceTtlMinutes } from './engine/choices.js'
 import type { TopicMode } from './engine/topic-title.js'
 import { createRotatingFileAppender } from './engine/file-log.js'
 import { withReplyLocale } from './engine/command-locale.js'
@@ -33,6 +34,8 @@ export interface PluginConfig {
   agentPreset: string
   mergeTimeoutSecs: number
   topicNaming: TopicMode
+  /** 菜单卡片、列表序号及钉钉卡片按钮的最长有效期（分钟，1–1440，默认 15；不含工具审批与宿主提问）。 */
+  choiceTtlMinutes?: number
   /** 打开后助手按标记把一次回复拆成多条消息。 */
   segmentReply?: boolean
   /** 分段回复的标记，必须独占一行。 */
@@ -53,6 +56,7 @@ export const Config: Schema<PluginConfig> = Schema.object({
   agentPreset: Schema.string().default('standard'),
   mergeTimeoutSecs: Schema.number().default(5),
   topicNaming: Schema.union(['once', 'follow', 'off']).default('once'),
+  choiceTtlMinutes: Schema.number().min(MIN_CHOICE_TTL_MINUTES).max(MAX_CHOICE_TTL_MINUTES).step(1).default(DEFAULT_CHOICE_TTL_MINUTES).description('菜单卡片、列表序号及钉钉卡片按钮的最长有效期（分钟，1–1440 的整数，默认 15；不含工具审批与宿主提问，修改后需重载或重启插件生效）。重启、超容量淘汰、切换会话、普通文字退出或新开菜单仍会提前失效。'),
   segmentReply: Schema.boolean().default(false).description('分段回复：助手按标记把一次回复拆成多条消息。'),
   segmentMarker: Schema.string().default('<<<MSG>>>').description('分段回复的分隔标记，必须独占一行。'),
   segmentDelayMinSecs: Schema.number().default(1).description('相邻两条分段消息之间随机间隔的下界（秒）。'),
@@ -79,6 +83,11 @@ export function apply(ctx: Context, config: PluginConfig): void {
     fileLog.append(`${stamped}\n`)
   }
 
+  const choiceTtlMinutes = normalizeChoiceTtlMinutes(config.choiceTtlMinutes)
+  if (config.choiceTtlMinutes !== undefined && config.choiceTtlMinutes !== null && config.choiceTtlMinutes !== choiceTtlMinutes) {
+    log(`[config] choiceTtlMinutes 非法或越界（${String(config.choiceTtlMinutes)}），已回落默认值 ${DEFAULT_CHOICE_TTL_MINUTES}`)
+  }
+
   const engineConfig: EngineConfig = {
     cwd: config.cwd || process.cwd(),
     provider: config.provider,
@@ -87,6 +96,7 @@ export function apply(ctx: Context, config: PluginConfig): void {
     mergeTimeoutSecs: config.mergeTimeoutSecs || 5,
     permissionPreset: permissionPresets.defaultPreset,
     topicNaming: config.topicNaming ?? 'once',
+    choiceTtlMinutes,
     segmentReply: config.segmentReply === true,
     segmentMarker: config.segmentMarker,
     segmentDelayMinSecs: config.segmentDelayMinSecs,

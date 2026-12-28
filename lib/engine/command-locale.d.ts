@@ -8,6 +8,7 @@ export type LocalizedTextValue = string | {
 };
 /** 从宿主多语言文案对象按当前回复语言取值；缺失时回退英文。 */
 export declare function resolveLocalizedText(value: LocalizedTextValue | undefined): string | undefined;
+export declare function isEnglishReplyLocale(): boolean;
 export declare function replyText(key: keyof typeof commandEnglish, ...values: unknown[]): string;
 /** 按宿主已保存的全局语言取一条用户可见提示。 */
 export declare function notice(host: {

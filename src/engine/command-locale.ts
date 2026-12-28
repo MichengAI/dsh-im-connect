@@ -61,6 +61,10 @@ export function resolveLocalizedText(value: LocalizedTextValue | undefined): str
   return undefined
 }
 
+export function isEnglishReplyLocale(): boolean {
+  return localeScope.getStore() === 'en'
+}
+
 export function replyText(key: keyof typeof commandEnglish, ...values: unknown[]): string {
   const template = localeScope.getStore() === 'en' ? commandEnglish[key] : key
   // 一次替换，用户内容中的占位符、命令和路径不再次解析。

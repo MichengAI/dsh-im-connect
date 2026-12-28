@@ -15,6 +15,8 @@ export interface PluginConfig {
     agentPreset: string;
     mergeTimeoutSecs: number;
     topicNaming: TopicMode;
+    /** 菜单卡片、列表序号及钉钉卡片按钮的最长有效期（分钟，1–1440，默认 15；不含工具审批与宿主提问）。 */
+    choiceTtlMinutes?: number;
     /** 打开后助手按标记把一次回复拆成多条消息。 */
     segmentReply?: boolean;
     /** 分段回复的标记，必须独占一行。 */

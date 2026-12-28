@@ -6,7 +6,7 @@ import { ThinkingDisplayTracker, normalizeThinkingDisplay, type ThinkingDisplayT
 import { assistantText, isSilentReplyText } from './assistant-text.js'
 import { readDeliveryHistory } from './delivery-history.js'
 import { FileInputError, filePromptParts } from './file-input.js'
-import { ChoiceStore, type Choice } from './choices.js'
+import { ChoiceStore, DEFAULT_CHOICE_TTL_MS, type Choice } from './choices.js'
 import { extractErrorDetail, MessageProgress, ProgressTracker, type TurnCompletion } from './message-progress.js'
 import { notice, replyText, withReplyLocale, type LocalizedTextValue } from './command-locale.js'
 import { FileDelivery, type DeliverySession } from './file-delivery.js'
@@ -242,7 +242,7 @@ export class ImEngine {
       this.deferredTimer = setInterval(() => { void this.recoverDeliveries() }, 30_000)
       this.deferredTimer.unref()
     }
-    this.choices = new ChoiceStore(log)
+    this.choices = new ChoiceStore(log, config.choiceTtlMinutes)
     // DSH 的真实 agents 类型比路由器所需的最小会话契约更严格，在此处完成边界适配。
     this.router = new SessionRouter(ctx as unknown as ConstructorParameters<typeof SessionRouter>[0], store, config, log, resolveConfig, {
       onDeliveryStopped: binding => {
@@ -252,8 +252,8 @@ export class ImEngine {
     })
     this.fileDelivery = new FileDelivery(ctx as unknown as { get(name: string): unknown }, log)
     this.chatCommands = new ChatCommands(ctx as unknown as { get(name: string): unknown }, this.router, id => this.questions.has(id) || this.broker.has(id), (id, msg) => { if (msg.userId) this.sessionActors.set(id, msg.userId) }, (channel, msg, text, choices, session, allowNumber = true) => this.choices.show(channel, msg, text, choices, session, undefined,
-      allowNumber ? undefined : replyText('点击按钮或发送对应命令；按钮 15 分钟内有效，普通文字继续聊天。'), allowNumber), (sessionId, title) => { void this.renameTopicNow(sessionId, title) },
-      (channel, msg, action) => this.topicNameCommand(channel, msg, action))
+      undefined, allowNumber), (sessionId, title) => { void this.renameTopicNow(sessionId, title) },
+      (channel, msg, action) => this.topicNameCommand(channel, msg, action), config.choiceTtlMinutes)
     this.merger = new SessionMerger((config.mergeTimeoutSecs || 5) * 1000, (key, text) => {
       const sep = key.indexOf(':')
       const channelId = key.slice(0, sep)
@@ -981,6 +981,7 @@ export class ImEngine {
         },
         choices: withReplyLocale(this.ctx, () => [{ label: replyText('批准一次'), value: 'allow' }, { label: replyText('拒绝'), value: 'reject' }]),
         valid: () => this.broker.token(sessionId) === ticket && this.broker.isReady(sessionId),
+        ttlMs: APPROVAL_WAIT_MS,
       }))
       if (delivery.status === 'aborted' || req.signal?.aborted) {
         this.broker.cancel(sessionId)
@@ -1935,6 +1936,7 @@ export class ImEngine {
     tracked = this.deliverInteraction(channel, chatId, text, signal, current && actor && choices.length ? {
       sessionId, message: { chatId, userId: actor, kind: binding?.kind ?? 'dm', text: '', messageId: this.interactionMessageIds.get(sessionId) }, choices,
       valid: () => this.questions.isReady(sessionId) && this.questions.current(sessionId)?.question === current.question,
+      ttlMs: DEFAULT_CHOICE_TTL_MS,
     } : undefined).then((result) => {
       if (result.deliveredAny) this.questionPromptDelivered.add(sessionId)
       return result
@@ -1997,7 +1999,7 @@ export class ImEngine {
     chatId: string,
     text: string,
     signal?: AbortSignal,
-    interactive?: { sessionId: string; message: ImMessage; choices: Choice[]; valid: () => boolean },
+    interactive?: { sessionId: string; message: ImMessage; choices: Choice[]; valid: () => boolean; ttlMs?: number },
   ): Promise<InteractionDeliveryResult> {
     let deliveredAny = false
     const allowed = () => !interactive || interactive.message.kind !== 'group' || this.canDeliverGroupInteraction(channel.id, channel, interactive.message.chatId, interactive.message.userId)
@@ -2015,7 +2017,7 @@ export class ImEngine {
         },
       }) : channel
       const result = await withReplyLocale(this.ctx, () => this.choices.show(choiceChannel, interactive.message, text, interactive.choices,
-        interactive.sessionId, () => allowed() && interactive.valid(), replyText('点击按钮或按提示回复文字。')))
+        interactive.sessionId, () => allowed() && interactive.valid(), replyText('点击按钮或按提示回复文字。'), true, interactive.ttlMs))
       if (!result) return { status: signal?.aborted ? 'aborted' : 'delivered', deliveredAny: true }
     }
     for (const chunk of splitText(text, channel.maxMessageLength)) {

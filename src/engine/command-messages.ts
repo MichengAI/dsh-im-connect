@@ -37,9 +37,9 @@ export const commandEnglish = {
     "This session is already linked to another chat and cannot be bound twice.",
   "Host 未提供官方权限预设服务": "This Host does not provide the official permission preset service.",
 
-  "点击下方按钮选择操作；15 分钟内有效，普通文字继续聊天。": "Choose an action using the buttons below. Valid for 15 minutes; ordinary text continues the chat.",
+  "点击下方按钮选择操作；{0}内有效，普通文字继续聊天。": "Choose an action using the buttons below. Valid for {0}; ordinary text continues the chat.",
   "发送对应命令即可操作，普通文字继续聊天。": "Send the corresponding command to take an action, or send ordinary text to continue chatting.",
-  "回复序号或发送对应命令；15 分钟内有效，普通文字退出菜单。": "Reply with a number or send a command. Valid for 15 minutes; ordinary text exits the menu.",
+  "回复序号或发送对应命令；{0}内有效，普通文字退出菜单。": "Reply with a number or send a command. Valid for {0}; ordinary text exits the menu.",
   "本次处理已结束，但部分回复或文件未能发送。查看交付记录：/delivery；完整结果和文件请在网页查看，不会自动重复执行任务。": "This turn ended, but some responses or files could not be delivered. Check /delivery for delivery records, or open the web to view complete results and files. The task will not be run again automatically.",
   "本次处理已停止，已返回的内容保留。可直接发消息继续。": "This turn stopped. Any results already sent are kept. Send a message to continue.",
   "本次处理已达到输出长度上限，已返回的内容保留。可发送「继续」接续生成。": "This turn reached the maximum output length. Any results already sent are kept. Send \"continue\" to proceed.",
@@ -52,7 +52,7 @@ export const commandEnglish = {
   "🧠 思考中… {0} 字": "🧠 Thinking… {0} chars",
   "🧠 思考中… · {0} 字": "🧠 Thinking… · {0} chars",
   "🧠 思考过程 · {0} 字": "🧠 Thought process · {0} chars",
-  "也可使用 /reasoning id:等级ID；序号 15 分钟内有效。": "You can also use /reasoning id:effort-ID. List numbers are valid for 15 minutes.",
+  "也可使用 /reasoning id:等级ID；序号 {0}内有效。": "You can also use /reasoning id:effort-ID. List numbers are valid for {0}.",
   "用法：/menu [sessions|workspaces|models|presets|reasoning] [页码]": "Usage: /menu [sessions|workspaces|models|presets|reasoning] [page]",
   "选择已过期，或会话、模型已变化。请发送 /reasoning 重新选择。": "This selection expired, or the session or model changed. Send /reasoning to choose again.",
   "恢复默认推理": "Use default reasoning",
@@ -81,7 +81,6 @@ export const commandEnglish = {
   "查看队列": "View queue",
   "接下来可以：": "Next steps:",
   "暂无可选项，可返回菜单选择其他操作。": "No options are available. Return to the menu for other actions.",
-  "点击按钮或发送对应命令；按钮 15 分钟内有效，普通文字继续聊天。": "Click a button or send its command. Buttons are valid for 15 minutes; ordinary text continues the conversation.",
   "当前 DSH 不支持 Chat 文件输入，请升级到 0.2.2-rc.1 或更新的兼容版本后重新发送。": "This DSH version does not support Chat file input. Upgrade to 0.2.2-rc.1 or a newer supported version and resend.",
   "一次最多发送 4 个文件，累计不超过 20 MiB。": "Send up to 4 files at a time, totaling no more than 20 MiB.",
   "文件输入失败，整条消息未提交。请检查文件大小和格式后重新发送，或在网页 Chat 上传。": "File input failed; the message was not submitted. Check the size and format and resend, or upload in web Chat.",
@@ -121,7 +120,7 @@ export const commandEnglish = {
   "新会话": "New session",
   "助手操作菜单": "Assistant menu",
   "选项已失效或不属于当前操作，请重新打开 /menu。": "This option has expired or belongs to another action. Open /menu again.",
-  "点击选项或回复序号；15 分钟内有效，普通文字退出菜单。": "Choose an option or reply with its number. Valid for 15 minutes; ordinary text exits the menu.",
+  "点击选项或回复序号；{0}内有效，普通文字退出菜单。": "Choose an option or reply with its number. Valid for {0}; ordinary text exits the menu.",
   '会话 ZIP 超过 32 MiB，未发送。请在网页 Chat 中执行 /export 下载。': 'The session ZIP exceeds 32 MiB and was not sent. Run /export in web Chat to download it.',
   '会话已导出，ZIP 文件已发送。': 'Session exported. The ZIP file has been sent.',
   '会话未能导出或发送。请在网页 Chat 中打开这条会话，执行 /export 下载 ZIP。': 'Could not export or send the session. Open this session in web Chat and run /export to download the ZIP.',
@@ -255,8 +254,8 @@ export const commandEnglish = {
   "〔当前〕": " [current]",
   "切换：/session {0}": "Switch: /session {0}",
   "下一页：/sessions {0}": "Next page: /sessions {0}",
-  "序号 15 分钟内有效，也可使用完整会话 ID。":
-    "Numbers expire after 15 minutes. Full session IDs also work.",
+  "序号 {0}内有效，也可使用完整会话 ID。":
+    "Numbers expire after {0}. Full session IDs also work.",
   "当前没有会话。直接发送消息或 /new 开始。":
     "No current session. Send a message or /new to begin.",
   暂时无法读取: "Temporarily unavailable",
@@ -282,8 +281,8 @@ export const commandEnglish = {
   "工作区列表 · 共 {0} 个\n\n": "Workspaces · {0} total\n\n",
   "也可使用已列出的绝对路径；旧会话保留，账号默认目录不变。":
     "You can also use a listed absolute path. Previous sessions and the account default directory are preserved.",
-  "别名：/workspacelist；序号 15 分钟内有效。":
-    "Alias: /workspacelist. Numbers expire after 15 minutes.",
+  "别名：/workspacelist；序号 {0}内有效。":
+    "Alias: /workspacelist. Numbers expire after {0}.",
   "还没有可用工作区。请先在网页添加，再发送 /workspaces。":
     "No workspaces available. Add one on the web, then send /workspaces.",
   "没有找到这个已添加的工作区，尚未切换。发送 /workspaces 查看可选项；新目录请先在网页添加。":
@@ -295,7 +294,7 @@ export const commandEnglish = {
     "Current model: /model; reasoning options: /reasoning",
   "先发消息或 /new 创建会话，再切换模型。":
     "Send a message or /new to create a session before switching models.",
-  "序号 15 分钟内有效。": "Numbers expire after 15 minutes.",
+  "序号 {0}内有效。": "Numbers expire after {0}.",
   "暂无可用模型。请在网页配置模型服务，再发送 /models。":
     "No models available. Configure a model provider on the web, then send /models.",
   "当前没有排队消息。": "No queued messages.",

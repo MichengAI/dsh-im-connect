@@ -3,6 +3,7 @@ export interface DingtalkConfig {
     clientId?: string;
     clientSecret?: string;
     additionalImageHosts?: readonly string[];
+    choiceTtlMinutes?: number;
     host?: {
         get(name: string): unknown;
     };

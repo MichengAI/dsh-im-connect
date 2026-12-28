@@ -3,6 +3,7 @@ import type { ChannelAdapter, ImMessage, ImMedia, ReplyStream } from '../engine/
 import { randomUUID } from 'node:crypto'
 import { diagnosticJson, probe, requireDiagnostic } from './diagnostics.js'
 import { ChoiceSendError } from '../engine/choice-delivery.js'
+import { choiceTtlMs } from '../engine/choices.js'
 import { DeliveryRejected } from '../engine/deferred-delivery.js'
 import { fileForm, fileRequest } from './file-send.js'
 import { DingtalkCardClient, openDingtalkCardStream, type CardTarget } from './dingtalk-card.js'
@@ -67,6 +68,7 @@ export interface DingtalkConfig {
   clientId?: string
   clientSecret?: string
   additionalImageHosts?: readonly string[]
+  choiceTtlMinutes?: number
   host?: { get(name: string): unknown }
 }
 
@@ -135,6 +137,7 @@ export function createDingtalkChannel(config: DingtalkConfig, log: (line: string
   const clientSecret = config.clientSecret?.trim()
   if (!clientId || !clientSecret) return undefined
   const additionalImageHosts = validateAdditionalImageHosts(config.additionalImageHosts)
+  const choiceTtl = choiceTtlMs(config.choiceTtlMinutes)
 
   let handler: ((msg: ImMessage) => void | Promise<void>) | undefined
   let client: { connected?: boolean; reconnecting?: boolean; connect(): Promise<void>; disconnect(): void; socketCallBackResponse?(id: string, data: unknown): void; registerCallbackListener(topic: string, cb: (res: { data: string; headers?: { messageId?: string } }) => unknown): void } | undefined
@@ -194,6 +197,7 @@ export function createDingtalkChannel(config: DingtalkConfig, log: (line: string
       seenRobotMessages.clear()
       webhooks.clear()
       targets.clear()
+      choiceTargets.clear()
       client?.disconnect()
       client = undefined
       try {
@@ -368,7 +372,7 @@ export function createDingtalkChannel(config: DingtalkConfig, log: (line: string
       const currentGeneration = generation
       for (const [key, entry] of choiceTargets) if (entry.expires <= Date.now()) choiceTargets.delete(key)
       if (choiceTargets.size >= 512) choiceTargets.delete(choiceTargets.keys().next().value!)
-      choiceTargets.set(id, { message: { chatId: message.chatId, userId: message.userId, kind: message.kind, addressed: true, text: '' }, tokens: new Set(buttons.map(button => button.token)), expires: Date.now() + 15 * 60_000 })
+      choiceTargets.set(id, { message: { chatId: message.chatId, userId: message.userId, kind: message.kind, addressed: true, text: '' }, tokens: new Set(buttons.map(button => button.token)), expires: Date.now() + choiceTtl })
       try {
         const receipt = await cards.createChoices(id, target, text, buttons, lifecycle.signal)
         return { close: async status => {

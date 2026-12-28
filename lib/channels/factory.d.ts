@@ -3,6 +3,7 @@ import type { ChannelId } from '../engine/session-id.js';
 export declare function createChannelAdapter(id: ChannelId, config: Record<string, string>, log: (line: string) => void, stateDir: string, options?: {
     accountId?: string;
     accountLabel?: string;
+    choiceTtlMinutes?: number;
     host?: {
         get(name: string): unknown;
     };

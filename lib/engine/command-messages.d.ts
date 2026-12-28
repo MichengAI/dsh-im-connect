@@ -31,9 +31,9 @@ export declare const commandEnglish: {
     readonly 无法识别宿主持久化会话条目: "The host session entry could not be parsed.";
     readonly "\u8BE5\u4F1A\u8BDD\u5DF2\u5173\u8054\u5176\u4ED6\u804A\u5929\uFF0C\u4E0D\u80FD\u91CD\u590D\u7ED1\u5B9A\u3002": "This session is already linked to another chat and cannot be bound twice.";
     readonly "Host \u672A\u63D0\u4F9B\u5B98\u65B9\u6743\u9650\u9884\u8BBE\u670D\u52A1": "This Host does not provide the official permission preset service.";
-    readonly "\u70B9\u51FB\u4E0B\u65B9\u6309\u94AE\u9009\u62E9\u64CD\u4F5C\uFF1B15 \u5206\u949F\u5185\u6709\u6548\uFF0C\u666E\u901A\u6587\u5B57\u7EE7\u7EED\u804A\u5929\u3002": "Choose an action using the buttons below. Valid for 15 minutes; ordinary text continues the chat.";
+    readonly "\u70B9\u51FB\u4E0B\u65B9\u6309\u94AE\u9009\u62E9\u64CD\u4F5C\uFF1B{0}\u5185\u6709\u6548\uFF0C\u666E\u901A\u6587\u5B57\u7EE7\u7EED\u804A\u5929\u3002": "Choose an action using the buttons below. Valid for {0}; ordinary text continues the chat.";
     readonly "\u53D1\u9001\u5BF9\u5E94\u547D\u4EE4\u5373\u53EF\u64CD\u4F5C\uFF0C\u666E\u901A\u6587\u5B57\u7EE7\u7EED\u804A\u5929\u3002": "Send the corresponding command to take an action, or send ordinary text to continue chatting.";
-    readonly "\u56DE\u590D\u5E8F\u53F7\u6216\u53D1\u9001\u5BF9\u5E94\u547D\u4EE4\uFF1B15 \u5206\u949F\u5185\u6709\u6548\uFF0C\u666E\u901A\u6587\u5B57\u9000\u51FA\u83DC\u5355\u3002": "Reply with a number or send a command. Valid for 15 minutes; ordinary text exits the menu.";
+    readonly "\u56DE\u590D\u5E8F\u53F7\u6216\u53D1\u9001\u5BF9\u5E94\u547D\u4EE4\uFF1B{0}\u5185\u6709\u6548\uFF0C\u666E\u901A\u6587\u5B57\u9000\u51FA\u83DC\u5355\u3002": "Reply with a number or send a command. Valid for {0}; ordinary text exits the menu.";
     readonly "\u672C\u6B21\u5904\u7406\u5DF2\u7ED3\u675F\uFF0C\u4F46\u90E8\u5206\u56DE\u590D\u6216\u6587\u4EF6\u672A\u80FD\u53D1\u9001\u3002\u67E5\u770B\u4EA4\u4ED8\u8BB0\u5F55\uFF1A/delivery\uFF1B\u5B8C\u6574\u7ED3\u679C\u548C\u6587\u4EF6\u8BF7\u5728\u7F51\u9875\u67E5\u770B\uFF0C\u4E0D\u4F1A\u81EA\u52A8\u91CD\u590D\u6267\u884C\u4EFB\u52A1\u3002": "This turn ended, but some responses or files could not be delivered. Check /delivery for delivery records, or open the web to view complete results and files. The task will not be run again automatically.";
     readonly "\u672C\u6B21\u5904\u7406\u5DF2\u505C\u6B62\uFF0C\u5DF2\u8FD4\u56DE\u7684\u5185\u5BB9\u4FDD\u7559\u3002\u53EF\u76F4\u63A5\u53D1\u6D88\u606F\u7EE7\u7EED\u3002": "This turn stopped. Any results already sent are kept. Send a message to continue.";
     readonly "\u672C\u6B21\u5904\u7406\u5DF2\u8FBE\u5230\u8F93\u51FA\u957F\u5EA6\u4E0A\u9650\uFF0C\u5DF2\u8FD4\u56DE\u7684\u5185\u5BB9\u4FDD\u7559\u3002\u53EF\u53D1\u9001\u300C\u7EE7\u7EED\u300D\u63A5\u7EED\u751F\u6210\u3002": "This turn reached the maximum output length. Any results already sent are kept. Send \"continue\" to proceed.";
@@ -45,7 +45,7 @@ export declare const commandEnglish: {
     readonly "\uD83E\uDDE0 \u601D\u8003\u4E2D\u2026 {0} \u5B57": "🧠 Thinking… {0} chars";
     readonly "\uD83E\uDDE0 \u601D\u8003\u4E2D\u2026 \u00B7 {0} \u5B57": "🧠 Thinking… · {0} chars";
     readonly "\uD83E\uDDE0 \u601D\u8003\u8FC7\u7A0B \u00B7 {0} \u5B57": "🧠 Thought process · {0} chars";
-    readonly "\u4E5F\u53EF\u4F7F\u7528 /reasoning id:\u7B49\u7EA7ID\uFF1B\u5E8F\u53F7 15 \u5206\u949F\u5185\u6709\u6548\u3002": "You can also use /reasoning id:effort-ID. List numbers are valid for 15 minutes.";
+    readonly "\u4E5F\u53EF\u4F7F\u7528 /reasoning id:\u7B49\u7EA7ID\uFF1B\u5E8F\u53F7 {0}\u5185\u6709\u6548\u3002": "You can also use /reasoning id:effort-ID. List numbers are valid for {0}.";
     readonly "\u7528\u6CD5\uFF1A/menu [sessions|workspaces|models|presets|reasoning] [\u9875\u7801]": "Usage: /menu [sessions|workspaces|models|presets|reasoning] [page]";
     readonly "\u9009\u62E9\u5DF2\u8FC7\u671F\uFF0C\u6216\u4F1A\u8BDD\u3001\u6A21\u578B\u5DF2\u53D8\u5316\u3002\u8BF7\u53D1\u9001 /reasoning \u91CD\u65B0\u9009\u62E9\u3002": "This selection expired, or the session or model changed. Send /reasoning to choose again.";
     readonly 恢复默认推理: "Use default reasoning";
@@ -74,7 +74,6 @@ export declare const commandEnglish: {
     readonly 查看队列: "View queue";
     readonly "\u63A5\u4E0B\u6765\u53EF\u4EE5\uFF1A": "Next steps:";
     readonly "\u6682\u65E0\u53EF\u9009\u9879\uFF0C\u53EF\u8FD4\u56DE\u83DC\u5355\u9009\u62E9\u5176\u4ED6\u64CD\u4F5C\u3002": "No options are available. Return to the menu for other actions.";
-    readonly "\u70B9\u51FB\u6309\u94AE\u6216\u53D1\u9001\u5BF9\u5E94\u547D\u4EE4\uFF1B\u6309\u94AE 15 \u5206\u949F\u5185\u6709\u6548\uFF0C\u666E\u901A\u6587\u5B57\u7EE7\u7EED\u804A\u5929\u3002": "Click a button or send its command. Buttons are valid for 15 minutes; ordinary text continues the conversation.";
     readonly "\u5F53\u524D DSH \u4E0D\u652F\u6301 Chat \u6587\u4EF6\u8F93\u5165\uFF0C\u8BF7\u5347\u7EA7\u5230 0.2.2-rc.1 \u6216\u66F4\u65B0\u7684\u517C\u5BB9\u7248\u672C\u540E\u91CD\u65B0\u53D1\u9001\u3002": "This DSH version does not support Chat file input. Upgrade to 0.2.2-rc.1 or a newer supported version and resend.";
     readonly "\u4E00\u6B21\u6700\u591A\u53D1\u9001 4 \u4E2A\u6587\u4EF6\uFF0C\u7D2F\u8BA1\u4E0D\u8D85\u8FC7 20 MiB\u3002": "Send up to 4 files at a time, totaling no more than 20 MiB.";
     readonly "\u6587\u4EF6\u8F93\u5165\u5931\u8D25\uFF0C\u6574\u6761\u6D88\u606F\u672A\u63D0\u4EA4\u3002\u8BF7\u68C0\u67E5\u6587\u4EF6\u5927\u5C0F\u548C\u683C\u5F0F\u540E\u91CD\u65B0\u53D1\u9001\uFF0C\u6216\u5728\u7F51\u9875 Chat \u4E0A\u4F20\u3002": "File input failed; the message was not submitted. Check the size and format and resend, or upload in web Chat.";
@@ -112,7 +111,7 @@ export declare const commandEnglish: {
     readonly 新会话: "New session";
     readonly 助手操作菜单: "Assistant menu";
     readonly "\u9009\u9879\u5DF2\u5931\u6548\u6216\u4E0D\u5C5E\u4E8E\u5F53\u524D\u64CD\u4F5C\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00 /menu\u3002": "This option has expired or belongs to another action. Open /menu again.";
-    readonly "\u70B9\u51FB\u9009\u9879\u6216\u56DE\u590D\u5E8F\u53F7\uFF1B15 \u5206\u949F\u5185\u6709\u6548\uFF0C\u666E\u901A\u6587\u5B57\u9000\u51FA\u83DC\u5355\u3002": "Choose an option or reply with its number. Valid for 15 minutes; ordinary text exits the menu.";
+    readonly "\u70B9\u51FB\u9009\u9879\u6216\u56DE\u590D\u5E8F\u53F7\uFF1B{0}\u5185\u6709\u6548\uFF0C\u666E\u901A\u6587\u5B57\u9000\u51FA\u83DC\u5355\u3002": "Choose an option or reply with its number. Valid for {0}; ordinary text exits the menu.";
     readonly '\u4F1A\u8BDD ZIP \u8D85\u8FC7 32 MiB\uFF0C\u672A\u53D1\u9001\u3002\u8BF7\u5728\u7F51\u9875 Chat \u4E2D\u6267\u884C /export \u4E0B\u8F7D\u3002': "The session ZIP exceeds 32 MiB and was not sent. Run /export in web Chat to download it.";
     readonly '\u4F1A\u8BDD\u5DF2\u5BFC\u51FA\uFF0CZIP \u6587\u4EF6\u5DF2\u53D1\u9001\u3002': "Session exported. The ZIP file has been sent.";
     readonly '\u4F1A\u8BDD\u672A\u80FD\u5BFC\u51FA\u6216\u53D1\u9001\u3002\u8BF7\u5728\u7F51\u9875 Chat \u4E2D\u6253\u5F00\u8FD9\u6761\u4F1A\u8BDD\uFF0C\u6267\u884C /export \u4E0B\u8F7D ZIP\u3002': "Could not export or send the session. Open this session in web Chat and run /export to download the ZIP.";
@@ -214,7 +213,7 @@ export declare const commandEnglish: {
     readonly "\u3014\u5F53\u524D\u3015": " [current]";
     readonly "\u5207\u6362\uFF1A/session {0}": "Switch: /session {0}";
     readonly "\u4E0B\u4E00\u9875\uFF1A/sessions {0}": "Next page: /sessions {0}";
-    readonly "\u5E8F\u53F7 15 \u5206\u949F\u5185\u6709\u6548\uFF0C\u4E5F\u53EF\u4F7F\u7528\u5B8C\u6574\u4F1A\u8BDD ID\u3002": "Numbers expire after 15 minutes. Full session IDs also work.";
+    readonly "\u5E8F\u53F7 {0}\u5185\u6709\u6548\uFF0C\u4E5F\u53EF\u4F7F\u7528\u5B8C\u6574\u4F1A\u8BDD ID\u3002": "Numbers expire after {0}. Full session IDs also work.";
     readonly "\u5F53\u524D\u6CA1\u6709\u4F1A\u8BDD\u3002\u76F4\u63A5\u53D1\u9001\u6D88\u606F\u6216 /new \u5F00\u59CB\u3002": "No current session. Send a message or /new to begin.";
     readonly 暂时无法读取: "Temporarily unavailable";
     readonly "\u5F53\u524D\u4F1A\u8BDD\uFF1A{0}\n\u5DE5\u4F5C\u533A\uFF1A{1}\n\u4F1A\u8BDD ID\uFF1A{2}": "Current session: {0}\nWorkspace: {1}\nSession ID: {2}";
@@ -231,7 +230,7 @@ export declare const commandEnglish: {
     readonly "\u91CD\u65B0\u5F00\u59CB\uFF1A/new": "Start over: /new";
     readonly "\u5DE5\u4F5C\u533A\u5217\u8868 \u00B7 \u5171 {0} \u4E2A\n\n": "Workspaces · {0} total\n\n";
     readonly "\u4E5F\u53EF\u4F7F\u7528\u5DF2\u5217\u51FA\u7684\u7EDD\u5BF9\u8DEF\u5F84\uFF1B\u65E7\u4F1A\u8BDD\u4FDD\u7559\uFF0C\u8D26\u53F7\u9ED8\u8BA4\u76EE\u5F55\u4E0D\u53D8\u3002": "You can also use a listed absolute path. Previous sessions and the account default directory are preserved.";
-    readonly "\u522B\u540D\uFF1A/workspacelist\uFF1B\u5E8F\u53F7 15 \u5206\u949F\u5185\u6709\u6548\u3002": "Alias: /workspacelist. Numbers expire after 15 minutes.";
+    readonly "\u522B\u540D\uFF1A/workspacelist\uFF1B\u5E8F\u53F7 {0}\u5185\u6709\u6548\u3002": "Alias: /workspacelist. Numbers expire after {0}.";
     readonly "\u8FD8\u6CA1\u6709\u53EF\u7528\u5DE5\u4F5C\u533A\u3002\u8BF7\u5148\u5728\u7F51\u9875\u6DFB\u52A0\uFF0C\u518D\u53D1\u9001 /workspaces\u3002": "No workspaces available. Add one on the web, then send /workspaces.";
     readonly "\u6CA1\u6709\u627E\u5230\u8FD9\u4E2A\u5DF2\u6DFB\u52A0\u7684\u5DE5\u4F5C\u533A\uFF0C\u5C1A\u672A\u5207\u6362\u3002\u53D1\u9001 /workspaces \u67E5\u770B\u53EF\u9009\u9879\uFF1B\u65B0\u76EE\u5F55\u8BF7\u5148\u5728\u7F51\u9875\u6DFB\u52A0\u3002": "That workspace has not been added. Nothing was switched. Send /workspaces for options; add new directories on the web first.";
     readonly "\u67E5\u770B\u914D\u7F6E\uFF1A/status": "Configuration: /status";
@@ -239,7 +238,7 @@ export declare const commandEnglish: {
     readonly "\u53EF\u7528\u6A21\u578B \u00B7 \u5171 {0} \u4E2A\n\n": "Available models · {0} total\n\n";
     readonly "\u67E5\u770B\u5F53\u524D\u6A21\u578B\uFF1A/model\uFF1B\u63A8\u7406\u9009\u9879\uFF1A/reasoning": "Current model: /model; reasoning options: /reasoning";
     readonly "\u5148\u53D1\u6D88\u606F\u6216 /new \u521B\u5EFA\u4F1A\u8BDD\uFF0C\u518D\u5207\u6362\u6A21\u578B\u3002": "Send a message or /new to create a session before switching models.";
-    readonly "\u5E8F\u53F7 15 \u5206\u949F\u5185\u6709\u6548\u3002": "Numbers expire after 15 minutes.";
+    readonly "\u5E8F\u53F7 {0}\u5185\u6709\u6548\u3002": "Numbers expire after {0}.";
     readonly "\u6682\u65E0\u53EF\u7528\u6A21\u578B\u3002\u8BF7\u5728\u7F51\u9875\u914D\u7F6E\u6A21\u578B\u670D\u52A1\uFF0C\u518D\u53D1\u9001 /models\u3002": "No models available. Configure a model provider on the web, then send /models.";
     readonly "\u5F53\u524D\u6CA1\u6709\u6392\u961F\u6D88\u606F\u3002": "No queued messages.";
     readonly 直接发消息继续: "Send a message to continue";

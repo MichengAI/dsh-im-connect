@@ -1,4 +1,13 @@
 import type { ChannelAdapter, ImMessage } from './types.js';
+export declare const DEFAULT_CHOICE_TTL_MINUTES = 15;
+export declare const MIN_CHOICE_TTL_MINUTES = 1;
+export declare const MAX_CHOICE_TTL_MINUTES = 1440;
+export declare const DEFAULT_CHOICE_TTL_MS: number;
+/** 归一化菜单卡片、列表序号及钉钉卡片按钮的有效期（分钟）；缺失、非整数或越界时回落默认值 15。 */
+export declare function normalizeChoiceTtlMinutes(value: unknown): number;
+export declare function choiceTtlMs(minutes?: unknown): number;
+/** 按当前回复语言格式化时长：整小时显示为「X 小时 / X hour(s)」，其余显示分钟。 */
+export declare function choiceTtlText(minutes?: unknown): string;
 /** displayValue 仅用于文字提示；执行始终读取服务端保存的 value。 */
 export interface Choice {
     label: string;
@@ -12,13 +21,14 @@ export declare class ChoiceStore {
     private readonly log;
     private entries;
     private scopes;
-    constructor(log?: (line: string) => void);
+    private readonly defaultTtlMs;
+    constructor(log?: (line: string) => void, defaultTtlMinutes?: number);
     private close;
     private retire;
     private key;
     private matchesKey;
     clear(channel?: string): void;
-    show(channel: ChannelAdapter, msg: ImMessage, text: string, choices: Choice[], session?: string, valid?: () => boolean, hint?: string, allowNumber?: boolean): Promise<string>;
+    show(channel: ChannelAdapter, msg: ImMessage, text: string, choices: Choice[], session?: string, valid?: () => boolean, hint?: string, allowNumber?: boolean, ttlMs?: number): Promise<string>;
     resolve(channel: string, msg: ImMessage, session?: string, allowNumber?: boolean): string | undefined;
 }
 //# sourceMappingURL=choices.d.ts.map
